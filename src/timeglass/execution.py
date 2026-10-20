@@ -1,0 +1,248 @@
+"""Bounded child execution and optional Docker isolation for trusted fixtures."""
+
+import argparse
+import asyncio
+import contextlib
+import os
+import shutil
+import sys
+import time
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Literal
+
+from timeglass.models import Capsule, ReplayResult, canonical, identifier
+
+Control = Callable[[], Awaitable[bool]]
+MAX_OUTPUT = 16 * 1024 * 1024
+
+
+class ExecutionCancelled(Exception):
+    pass
+
+
+class ExecutionFailed(Exception):
+    pass
+
+
+def docker_path() -> str | None:
+    if configured := os.environ.get("TIMEGLASS_DOCKER"):
+        return configured if Path(configured).is_file() else None
+    if found := shutil.which("docker"):
+        return found
+    candidate = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/DockerDesktop/resources/bin/docker.exe"
+    return str(candidate) if candidate.is_file() else None
+
+
+async def docker_ready() -> bool:
+    executable = docker_path()
+    if not executable:
+        return False
+    process = await asyncio.create_subprocess_exec(
+        executable,
+        "info",
+        "--format",
+        "{{.ServerVersion}}",
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        await asyncio.wait_for(process.communicate(), timeout=4)
+        return process.returncode == 0
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        return False
+
+
+def docker_command(executable: str, name: str, image: str) -> list[str]:
+    return [
+        executable,
+        "run",
+        "--rm",
+        "-i",
+        "--name",
+        name,
+        "--label",
+        f"timeglass.run={name}",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--memory",
+        "384m",
+        "--cpus",
+        "1",
+        "--pids-limit",
+        "64",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16777216",
+        image,
+        "python",
+        "-m",
+        "timeglass.execution",
+        "--child",
+    ]
+
+
+async def cleanup_owned_container(executable: str, name: str) -> None:
+    process = await asyncio.create_subprocess_exec(
+        executable,
+        "inspect",
+        "--format",
+        '{{ index .Config.Labels "timeglass.run" }}',
+        name,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(), 5)
+        if process.returncode == 0 and output.decode().strip() == name:
+            removal = await asyncio.create_subprocess_exec(
+                executable,
+                "rm",
+                "-f",
+                name,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            try:
+                await asyncio.wait_for(removal.wait(), 5)
+            except TimeoutError:
+                removal.kill()
+                await removal.wait()
+    except (OSError, TimeoutError):
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+
+
+async def execute(
+    capsule: Capsule,
+    *,
+    fixed: bool = False,
+    mode: Literal["native", "docker"] = "native",
+    control: Control | None = None,
+    deadline_seconds: float = 45,
+    fixture_database_url: str | None = None,
+) -> ReplayResult:
+    name = "tg-run-" + identifier()
+    executable = docker_path() if mode == "docker" else None
+    if mode == "docker" and not executable:
+        raise ExecutionFailed("Docker CLI is not available")
+    if mode == "docker" and fixture_database_url:
+        raise ExecutionFailed("network-disabled Docker runner cannot use a host database URL")
+    if mode == "docker" and capsule.fixture not in {"checkout-v1", "timeout-v1", "inventory-v1"}:
+        raise ExecutionFailed(
+            "custom projects require a verified project-specific Docker image; native trusted adapters are available"
+        )
+    command = (
+        docker_command(executable, name, os.environ.get("TIMEGLASS_RUNNER_IMAGE", "timeglass-runner:0.1.0"))
+        if executable
+        else [sys.executable, "-m", "timeglass.execution", "--child"]
+    )
+    # Native children inherit runtime essentials, never API/provider credentials.
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key.upper()
+        in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "VIRTUAL_ENV", "PYTHONPATH"}
+    }
+    if fixture_database_url and mode == "native":
+        env["TIMEGLASS_FIXTURE_DATABASE_URL"] = fixture_database_url
+    if mode == "native":
+        from timeglass.projects import registry_path
+
+        if registry_path().is_file():
+            env["TIMEGLASS_TRUSTED_PROJECTS"] = str(registry_path())
+    process = await asyncio.create_subprocess_exec(
+        *command,
+        env=None if executable else env,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+
+    async def bounded_read(stream: asyncio.StreamReader | None, limit: int) -> bytes:
+        assert stream is not None
+        output = bytearray()
+        while chunk := await stream.read(65536):
+            output.extend(chunk)
+            if len(output) > limit:
+                raise ExecutionFailed("runner output exceeds limit")
+        return bytes(output)
+
+    async def communicate() -> bytes:
+        assert process.stdin is not None
+        stdout = asyncio.create_task(bounded_read(process.stdout, MAX_OUTPUT))
+        stderr = asyncio.create_task(bounded_read(process.stderr, 65536))
+        try:
+            process.stdin.write(canonical({"capsule": capsule.model_dump(), "fixed": fixed}).encode())
+            await process.stdin.drain()
+            process.stdin.close()
+            output, _ = await asyncio.gather(stdout, stderr)
+            await process.wait()
+            return output
+        finally:
+            for task in (stdout, stderr):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(stdout, stderr, return_exceptions=True)
+
+    task = asyncio.create_task(communicate())
+    started = time.monotonic()
+    try:
+        while not task.done():
+            if time.monotonic() - started > deadline_seconds:
+                raise ExecutionFailed("runner exceeded execution timeout")
+            if control and await control():
+                raise ExecutionCancelled()
+            await asyncio.wait({task}, timeout=0.25)
+        output = await task
+        if process.returncode:
+            raise ExecutionFailed(
+                f"runner failed with exit code {process.returncode}; no live network fallback"
+            )
+        result = ReplayResult.model_validate_json(output)
+        result.execution = "docker (network disabled)" if mode == "docker" else "native subprocess"
+        return result
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+        if not task.done():
+            task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+        if executable:
+            await cleanup_owned_container(executable, name)
+
+
+def child_main() -> None:
+    import json
+
+    from timeglass.replay import replay
+
+    payload = sys.stdin.buffer.read(8 * 1024 * 1024 + 1)
+    if len(payload) > 8 * 1024 * 1024:
+        raise ValueError("runner input exceeds limit")
+    data = json.loads(payload)
+    capsule = Capsule.model_validate(data["capsule"])
+    result = asyncio.run(
+        replay(
+            capsule,
+            fixed=bool(data.get("fixed", False)),
+            fixture_database_url=os.environ.get("TIMEGLASS_FIXTURE_DATABASE_URL"),
+        )
+    )
+    sys.stdout.write(result.model_dump_json())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--child", action="store_true", required=True)
+    parser.parse_args()
+    child_main()

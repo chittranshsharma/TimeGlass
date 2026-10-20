@@ -1,0 +1,10 @@
+{
+  "name": "timeglass-workspace",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --filter @timeglass/web dev",
+    "build": "pnpm --filter @timeglass/web build",
+    "typecheck": "pnpm --filter @timeglass/web typecheck"
+  }
+}

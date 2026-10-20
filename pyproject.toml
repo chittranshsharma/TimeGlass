@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "timeglass"
+version = "0.1.0"
+description = "Capture, replay, and minimize supported backend failures"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.10,<3",
+  "httpx>=0.28,<1", "sqlalchemy>=2.0,<3", "psycopg[binary]>=3.2,<4",
+  "alembic>=1.14,<2", "typer>=0.15,<1", "rich>=13.9,<15",
+  "opentelemetry-api>=1.30,<2",
+  "python-dotenv>=1.0,<2",
+  "filelock>=3.18,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10", "pytest-asyncio>=0.25,<2", "hypothesis>=6.120,<7", "ruff>=0.11,<1", "mypy>=1.15,<2", "testcontainers[postgres]>=4.9,<5"]
+
+[project.scripts]
+timeglass = "timeglass.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/timeglass"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = ["postgres: requires TIMEGLASS_TEST_DATABASE_URL pointing to a disposable PostgreSQL database"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
