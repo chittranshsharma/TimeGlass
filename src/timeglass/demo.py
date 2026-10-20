@@ -93,6 +93,11 @@ def checkout(
         duplicates = fixture.duplicates()
         return {"violation": "duplicate_order" if duplicates else None, "orders": duplicates}
 
+    # Named read-only assertions; capsules select a name, never supply executable SQL/code.
+    app.state.timeglass_assertions = {
+        "duplicate_order_count": lambda: len(fixture.duplicates()),
+        "remaining_stock": lambda: 5 - fixture.count("stock"),
+    }
     return app
 
 

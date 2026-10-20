@@ -16,10 +16,12 @@ from timeglass.models import (
     Action,
     ControlledValue,
     Dependency,
+    ExceptionEvidence,
     Predicate,
     Request,
     Response,
     canonical,
+    exception_signature,
     identifier,
 )
 from timeglass.policy import CapturePolicy
@@ -284,6 +286,7 @@ class CaptureMiddleware:
         response_body = bytearray()
         status = 500
         completed = False
+        exception: ExceptionEvidence | None = None
 
         def append_bounded(target: bytearray, chunk: bytes) -> None:
             if len(target) + len(chunk) <= self.recorder.policy.max_body_bytes:
@@ -310,14 +313,14 @@ class CaptureMiddleware:
 
         try:
             await self.app(scope, wrapped_receive, wrapped_send)
-        except Exception:
-            self.recorder.incomplete("unhandled ASGI exception; exception playback is unsupported")
+        except Exception as exc:
+            exception = exception_signature(exc)
             raise
         finally:
             scope_id.reset(token)
             active_tape.reset(tape_token)
             self.recorder.active_actions -= 1
-            if not completed:
+            if not completed and exception is None:
                 self.recorder.incomplete("response was not fully captured")
             if len(self.recorder.actions) >= self.recorder.policy.max_actions:
                 self.recorder.incomplete("action capture limit reached")
@@ -343,7 +346,8 @@ class CaptureMiddleware:
                                 ),
                                 body=self.recorder.body(bytes(request_body)),
                             ),
-                            response=Response(status=status, body=self.recorder.body(bytes(response_body))),
+                            response=Response(status=status, body=None if exception else self.recorder.body(bytes(response_body))),
+                            exception=exception,
                             requires=self.recorder.requires.get(action_id, []),
                             trace_id=f"{span.trace_id:032x}" if span.is_valid else None,
                             duration_ms=(time.perf_counter() - started) * 1000,

@@ -50,7 +50,10 @@ class ArtifactStore:
 
     def put(self, capsule: Capsule) -> str:
         payload = canonical(sanitize_capsule(capsule).model_dump()).encode()
-        if len(payload) > MAX_CAPSULE_BYTES:
+        return self.put_bytes(payload, limit=MAX_CAPSULE_BYTES)
+
+    def put_bytes(self, payload: bytes, *, limit: int = 32 * 1024 * 1024) -> str:
+        if len(payload) > limit:
             raise ValueError("capsule exceeds storage limit")
         checksum = hashlib.sha256(payload).hexdigest()
         target = self.path(checksum)
@@ -108,14 +111,17 @@ class ArtifactStore:
         }
 
     def get(self, checksum: str) -> Capsule:
+        return load_capsule(self.get_bytes(checksum, limit=MAX_CAPSULE_BYTES))
+
+    def get_bytes(self, checksum: str, *, limit: int = 32 * 1024 * 1024) -> bytes:
         with self.path(checksum).open("rb") as stream:
-            compressed = stream.read(MAX_CAPSULE_BYTES + 1)
-        if len(compressed) > MAX_CAPSULE_BYTES:
+            compressed = stream.read(limit + 65537)
+        if len(compressed) > limit + 65536:
             raise ValueError("compressed artifact exceeds limit")
         decompressor = zlib.decompressobj()
-        payload = decompressor.decompress(compressed, MAX_CAPSULE_BYTES + 1)
-        if len(payload) > MAX_CAPSULE_BYTES or not decompressor.eof or decompressor.unused_data:
+        payload = decompressor.decompress(compressed, limit + 1)
+        if len(payload) > limit or not decompressor.eof or decompressor.unused_data:
             raise ValueError("invalid or oversized compressed artifact")
         if hashlib.sha256(payload).hexdigest() != checksum:
             raise ValueError("artifact integrity check failed")
-        return load_capsule(payload)
+        return payload

@@ -7,7 +7,7 @@ from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, create_engin
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-from timeglass.models import Capsule, canonical, identifier
+from timeglass.models import Capsule, canonical, digest, identifier
 
 
 def now() -> datetime:
@@ -26,6 +26,9 @@ class CapsuleRecord(Base):
     revision: Mapped[str] = mapped_column(String(200))
     action_count: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    fixture: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    complete: Mapped[bool | None] = mapped_column(nullable=True)
+    failure_signature: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
 
 class Job(Base):
@@ -89,7 +92,7 @@ class Repository:
     def healthy(self) -> bool:
         with self.engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-            if connection.scalar(text("SELECT version_num FROM alembic_version")) != "0002":
+            if connection.scalar(text("SELECT version_num FROM alembic_version")) != "0003":
                 raise ValueError("database migration revision is not supported")
         return True
 
@@ -107,6 +110,9 @@ class Repository:
                     project=capsule.project,
                     revision=capsule.revision,
                     action_count=len(capsule.actions),
+                    fixture=capsule.fixture,
+                    complete=capsule.complete,
+                    failure_signature=digest(capsule.predicate.model_dump()),
                 )
             )
 
@@ -117,10 +123,35 @@ class Repository:
                 raise KeyError(capsule_id)
             return record.checksum
 
-    def capsules(self, *, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
+    def index_capsule(self, capsule: Capsule) -> None:
+        with Session(self.engine) as session, session.begin():
+            record = session.get(CapsuleRecord, capsule.id)
+            if record is None:
+                raise KeyError(capsule.id)
+            record.fixture = capsule.fixture
+            record.complete = capsule.complete
+            record.failure_signature = digest(capsule.predicate.model_dump())
+
+    def capsules(self, *, limit: int = 50, offset: int = 0, query: str = "", project: str = "", revision: str = "", complete: bool | None = None, outcome: str = "", recorded_after: datetime | None = None, failure_signature: str = "") -> list[dict[str, Any]]:
         with Session(self.engine) as session:
+            statement = select(CapsuleRecord)
+            if query:
+                statement = statement.where(or_(CapsuleRecord.project.ilike(f"%{query}%"), CapsuleRecord.revision.ilike(f"%{query}%")))
+            if project:
+                statement = statement.where(CapsuleRecord.project == project)
+            if revision:
+                statement = statement.where(CapsuleRecord.revision == revision)
+            if complete is not None:
+                statement = statement.where(CapsuleRecord.complete == complete)
+            if recorded_after:
+                statement = statement.where(CapsuleRecord.created_at >= recorded_after)
+            if failure_signature:
+                statement = statement.where(CapsuleRecord.failure_signature == failure_signature)
+            if outcome:
+                replay_job = select(Job.id).where(Job.capsule_id == CapsuleRecord.id, Job.kind == "replay")
+                statement = statement.where(~replay_job.exists() if outcome == "untried" else replay_job.where(Job.state == "succeeded", Job.result["outcome"].as_string() == outcome).exists())
             rows = session.scalars(
-                select(CapsuleRecord).order_by(CapsuleRecord.created_at.desc()).limit(limit).offset(offset)
+                statement.order_by(CapsuleRecord.created_at.desc()).limit(limit).offset(offset)
             ).all()
             return [
                 {
@@ -129,12 +160,15 @@ class Repository:
                     "revision": row.revision,
                     "actions": row.action_count,
                     "created_at": row.created_at.isoformat(),
+                    "fixture": row.fixture,
+                    "complete": row.complete,
+                    "failure_signature": row.failure_signature,
                 }
                 for row in rows
             ]
 
     def enqueue(
-        self, capsule_id: str, kind: Literal["replay", "minimize", "explain"], config: dict[str, Any]
+        self, capsule_id: str, kind: Literal["replay", "minimize", "explain", "verify_export"], config: dict[str, Any]
     ) -> str:
         self.checksum(capsule_id)
         with Session(self.engine) as session, session.begin():
@@ -408,4 +442,9 @@ class Repository:
 
     def references(self) -> set[str]:
         with Session(self.engine) as session:
-            return set(session.scalars(select(CapsuleRecord.checksum)))
+            result = set(session.scalars(select(CapsuleRecord.checksum)))
+            reports: list[dict[str, Any] | None] = list(session.scalars(select(Job.result).where(Job.kind == "verify_export", Job.state == "succeeded")))
+            for report in reports:
+                if report and isinstance(report.get("export_checksum"), str):
+                    result.add(report["export_checksum"])
+            return result

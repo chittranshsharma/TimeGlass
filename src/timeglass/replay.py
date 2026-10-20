@@ -1,14 +1,16 @@
 """Strict sequential replay; no live network transport exists on this path."""
 
+import inspect
 import time
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 
 from timeglass.controls import InputDivergence, ValueTape, active_tape
 from timeglass.demo import checkout
 from timeglass.fixtures import fixture_state
-from timeglass.models import Capsule, ReplayResult, Response
+from timeglass.models import Capsule, Outcome, ReplayResult, Response, exception_signature
 from timeglass.projects import application as trusted_application
 from timeglass.projects import registered
 from timeglass.sdk import ASGIApp, decode_body, safe_url, scope_id
@@ -16,6 +18,22 @@ from timeglass.sdk import ASGIApp, decode_body, safe_url, scope_id
 
 class Divergence(Exception):
     pass
+
+
+def json_value(body: Any, path: str) -> tuple[bool, Any]:
+    """Literal keys retain precedence; nested fields support JSON Pointer and dotted paths."""
+    if isinstance(body, dict) and path in body:
+        return True, body[path]
+    parts = [part.replace("~1", "/").replace("~0", "~") for part in path[1:].split("/")] if path.startswith("/") else path.split(".")
+    value = body
+    for part in parts:
+        if isinstance(value, dict) and part in value:
+            value = value[part]
+        elif isinstance(value, list) and part.isdecimal() and int(part) < len(value):
+            value = value[int(part)]
+        else:
+            return False, None
+    return True, value
 
 
 class PlaybackTransport(httpx.AsyncBaseTransport):
@@ -113,6 +131,9 @@ async def _replay(
             outcome="inconclusive", diagnostics=["capture is incomplete", *capsule.limitations]
         )
     responses: dict[str, Response] = {}
+    predicate = capsule.predicate
+    assertion_found = False
+    assertion_value: Any = None
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://fixture"
@@ -120,15 +141,34 @@ async def _replay(
             for action in capsule.actions:
                 token = scope_id.set(action.id)
                 try:
-                    response = await client.request(
-                        action.request.method,
-                        action.request.path,
-                        headers=action.request.headers,
-                        **({"json": action.request.body} if action.request.body is not None else {}),
-                    )
+                    try:
+                        response = await client.request(
+                            action.request.method,
+                            action.request.path,
+                            headers=action.request.headers,
+                            **({"json": action.request.body} if action.request.body is not None else {}),
+                        )
+                    except (Divergence, InputDivergence):
+                        raise
+                    except Exception as exc:
+                        signature = exception_signature(exc)
+                        if predicate.kind != "exception" or action.id != predicate.action_id:
+                            return ReplayResult(outcome="different_failure", responses=responses, diagnostics=[signature.type_name], consumed=len(transport.consumed))
+                        pending = [dep for dep in capsule.dependencies if dep.id not in transport.consumed]
+                        outcome: Outcome = "inconclusive" if pending and not fixed else "same_failure" if signature.model_dump() == predicate.equals else "different_failure"
+                        return ReplayResult(outcome=outcome, responses=responses, diagnostics=[signature.type_name, *signature.frames], consumed=len(transport.consumed))
                     responses[action.id] = Response(
                         status=response.status_code, body=decode_body(response.content)
                     )
+                    if action.id == predicate.action_id and predicate.kind == "fixture":
+                        assertions = getattr(getattr(app, "state", None), "timeglass_assertions", {})
+                        callback = assertions.get(predicate.field) if isinstance(assertions, dict) else None
+                        if not callable(callback):
+                            return ReplayResult(outcome="invalid_scenario", responses=responses, diagnostics=["named assertion is not registered by the trusted fixture"], consumed=len(transport.consumed))
+                        assertion_value = callback()
+                        if inspect.isawaitable(assertion_value):
+                            assertion_value = await assertion_value
+                        assertion_found = True
                 finally:
                     scope_id.reset(token)
     except (Divergence, InputDivergence) as exc:
@@ -146,15 +186,11 @@ async def _replay(
             consumed=len(transport.consumed),
         )
     remaining = [d.id for d in capsule.dependencies if d.id not in transport.consumed]
-    predicate = capsule.predicate
     observed = responses[predicate.action_id]
-    valid_response = (
-        observed.status == predicate.status
-        and isinstance(observed.body, dict)
-        and predicate.field in observed.body
-    )
-    target = valid_response and observed.body[predicate.field] == predicate.equals
-    healthy = valid_response and observed.body[predicate.field] == predicate.healthy_equals
+    found, value = (assertion_found, assertion_value) if predicate.kind == "fixture" else json_value(observed.body, predicate.field)
+    valid_response = observed.status == predicate.status and found
+    target = predicate.kind != "exception" and valid_response and value == predicate.equals
+    healthy = valid_response and value == predicate.healthy_equals
     # Fixed versions may legitimately stop calling dependencies. Original replay requires full consumption.
     if remaining and not fixed:
         return ReplayResult(

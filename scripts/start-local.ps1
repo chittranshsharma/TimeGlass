@@ -10,7 +10,7 @@ try {
     if ((Test-Path -LiteralPath $taskPg) -and (Test-Path -LiteralPath $taskPgData)) {
         & $taskPg status -D $taskPgData *> $null
         if ($LASTEXITCODE -ne 0) {
-            & $taskPg start -D $taskPgData -l (Join-Path $taskRoot '.tools\postgres.log') -w
+            & $taskPg start -D $taskPgData -o '-h 127.0.0.1 -p 55432' -l (Join-Path $taskRoot '.tools\postgres.log') -w
             if ($LASTEXITCODE -ne 0) { throw 'Portable PostgreSQL did not start.' }
         }
     }

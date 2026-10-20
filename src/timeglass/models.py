@@ -63,6 +63,23 @@ class Dependency(Contract):
         return self
 
 
+class ExceptionEvidence(Contract):
+    type_name: str = Field(min_length=1, max_length=300)
+    frames: list[str] = Field(min_length=1, max_length=20)
+
+
+def exception_signature(exc: BaseException) -> ExceptionEvidence:
+    """Stable application frames only: no host paths, line numbers, locals or messages."""
+    frames = []
+    cursor = exc.__traceback__
+    while cursor:
+        module = str(cursor.tb_frame.f_globals.get("__name__", "unknown"))
+        if not module.startswith(("fastapi", "starlette", "httpx", "anyio", "asyncio", "timeglass.sdk", "timeglass.replay")):
+            frames.append(f"{module}:{cursor.tb_frame.f_code.co_qualname}")
+        cursor = cursor.tb_next
+    return ExceptionEvidence(type_name=f"{type(exc).__module__}.{type(exc).__qualname__}", frames=frames[-20:] or ["unknown:application"])
+
+
 class Action(Contract):
     id: str = Field(default_factory=identifier, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     request: Request
@@ -71,6 +88,7 @@ class Action(Contract):
     trace_id: str | None = None
     duration_ms: float | None = Field(default=None, ge=0)
     elapsed_ms: float | None = Field(default=None, ge=0)
+    exception: ExceptionEvidence | None = None
 
 
 class ControlledValue(Contract):
@@ -80,12 +98,19 @@ class ControlledValue(Contract):
 
 
 class Predicate(Contract):
+    kind: Literal["response", "exception", "fixture"] = "response"
     action_id: str
     status: int = Field(ge=100, le=599)
     # A JSON field distinguishes this defect from an unrelated HTTP 500.
     field: str = Field(min_length=1, max_length=100)
     equals: Any
     healthy_equals: Any = None
+
+    @model_validator(mode="after")
+    def valid_exception(self) -> Predicate:
+        if self.kind == "exception":
+            ExceptionEvidence.model_validate(self.equals)
+        return self
 
 
 class Capsule(Contract):

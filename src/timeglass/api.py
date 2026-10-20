@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from collections.abc import AsyncIterator
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -220,9 +221,13 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
 
     @application.get("/api/v1/capsules")
     def capsules(
-        limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0)] = 0
+        limit: Annotated[int, Query(ge=1, le=100)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
+        q: Annotated[str, Query(max_length=200)] = "", project: Annotated[str, Query(max_length=120)] = "",
+        revision: Annotated[str, Query(max_length=200)] = "", complete: bool | None = None,
+        outcome: Literal["", "same_failure", "passed", "different_failure", "inconclusive", "untried"] = "",
+        recorded_after: datetime | None = None, failure_signature: Annotated[str, Query(max_length=64)] = "",
     ) -> list[dict[str, Any]]:
-        return database.capsules(limit=limit, offset=offset)
+        return database.capsules(limit=limit, offset=offset, query=q, project=project, revision=revision, complete=complete, outcome=outcome, recorded_after=recorded_after, failure_signature=failure_signature)
 
     @application.get("/api/v1/capsules/{capsule_id}")
     def capsule_detail(capsule_id: str) -> Capsule:
@@ -310,6 +315,8 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
     @application.get("/api/v1/jobs/{job_id}/export")
     def export_reduction(job_id: str) -> Response:
         record = database.job(job_id)
+        if record["kind"] == "verify_export" and record["state"] == "succeeded":
+            return Response(artifact_store.get_bytes(record["result"]["export_checksum"]), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="timeglass-verified-test.zip"'})
         if (
             record["kind"] != "minimize"
             or record["state"] != "succeeded"
@@ -327,6 +334,15 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
     def cancel(job_id: str) -> dict[str, str]:
         database.cancel(job_id)
         return {"status": "cancellation requested"}
+
+    @application.post("/api/v1/capsules/{capsule_id}/export-checks", status_code=202)
+    def schedule_export_check(capsule_id: str, config: dict[str, str] | None = None) -> dict[str, str]:
+        source_job = (config or {}).get("source_job")
+        if source_job:
+            source = database.job(source_job)
+            if source["capsule_id"] != capsule_id or source["kind"] != "minimize" or source["state"] != "succeeded":
+                raise HTTPException(409, "a completed shorter example is required")
+        return {"job_id": database.enqueue(capsule_id, "verify_export", {"source_job": source_job} if source_job else {})}
 
     @application.get("/api/v1/capsules/{capsule_id}/export")
     def export(capsule_id: str) -> Response:

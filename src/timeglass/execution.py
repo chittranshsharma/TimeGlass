@@ -3,8 +3,11 @@
 import argparse
 import asyncio
 import contextlib
+import hashlib
+import json
 import os
 import shutil
+import socket
 import sys
 import time
 from collections.abc import Awaitable, Callable
@@ -55,7 +58,14 @@ async def docker_ready() -> bool:
         return False
 
 
-def docker_command(executable: str, name: str, image: str) -> list[str]:
+def workspace_scope() -> str:
+    return hashlib.sha256(f"{socket.gethostname()}:{Path.cwd().resolve()}".encode()).hexdigest()[:24]
+
+
+def docker_command(executable: str, name: str, image: str, *, owner: tuple[str, str] | None = None) -> list[str]:
+    labels = ["--label", f"timeglass.workspace={workspace_scope()}"]
+    if owner:
+        labels.extend(["--label", f"timeglass.job={owner[0]}", "--label", f"timeglass.lease={owner[1]}"])
     return [
         executable,
         "run",
@@ -80,6 +90,7 @@ def docker_command(executable: str, name: str, image: str) -> list[str]:
         "64",
         "--tmpfs",
         "/tmp:rw,noexec,nosuid,size=16777216",
+        *labels,
         image,
         "python",
         "-m",
@@ -88,7 +99,7 @@ def docker_command(executable: str, name: str, image: str) -> list[str]:
     ]
 
 
-async def cleanup_owned_container(executable: str, name: str) -> None:
+async def cleanup_owned_container(executable: str, name: str) -> bool:
     process = await asyncio.create_subprocess_exec(
         executable,
         "inspect",
@@ -111,6 +122,7 @@ async def cleanup_owned_container(executable: str, name: str) -> None:
             )
             try:
                 await asyncio.wait_for(removal.wait(), 5)
+                return removal.returncode == 0
             except TimeoutError:
                 removal.kill()
                 await removal.wait()
@@ -118,6 +130,38 @@ async def cleanup_owned_container(executable: str, name: str) -> None:
         if process.returncode is None:
             process.kill()
             await process.wait()
+    return False
+
+
+async def reclaim_job_containers(job_id: str, current_token: str) -> int:
+    """Only reclaim an expired job's runs in this checkout and on this host."""
+    executable = docker_path()
+    if not executable:
+        raise ExecutionFailed("Docker CLI is not available")
+
+    async def output(*args: str) -> bytes:
+        proc = await asyncio.create_subprocess_exec(executable, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            result, _ = await asyncio.wait_for(proc.communicate(), 5)
+            if proc.returncode:
+                raise ExecutionFailed("Docker resource inspection failed")
+            if len(result) > 65536:
+                raise ExecutionFailed("Docker resource inspection exceeds limit")
+            return result
+        except BaseException:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+            raise
+
+    scope = workspace_scope()
+    names = (await output("ps", "-a", "--format", "{{.Names}}", "--filter", f"label=timeglass.job={job_id}", "--filter", f"label=timeglass.workspace={scope}")).decode().splitlines()
+    removed = 0
+    for name in names:
+        labels = json.loads(await output("inspect", "--format", "{{json .Config.Labels}}", name))
+        if labels.get("timeglass.workspace") == scope and labels.get("timeglass.job") == job_id and labels.get("timeglass.lease") != current_token:
+            removed += await cleanup_owned_container(executable, name)
+    return removed
 
 
 async def execute(
@@ -128,6 +172,7 @@ async def execute(
     control: Control | None = None,
     deadline_seconds: float = 45,
     fixture_database_url: str | None = None,
+    owner: tuple[str, str] | None = None,
 ) -> ReplayResult:
     name = "tg-run-" + identifier()
     executable = docker_path() if mode == "docker" else None
@@ -140,7 +185,7 @@ async def execute(
             "custom projects require a verified project-specific Docker image; native trusted adapters are available"
         )
     command = (
-        docker_command(executable, name, os.environ.get("TIMEGLASS_RUNNER_IMAGE", "timeglass-runner:0.1.0"))
+        docker_command(executable, name, os.environ.get("TIMEGLASS_RUNNER_IMAGE", "timeglass-runner:0.1.0"), owner=owner)
         if executable
         else [sys.executable, "-m", "timeglass.execution", "--child"]
     )

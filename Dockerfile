@@ -20,6 +20,11 @@ USER timeglass
 ENV PATH="/app/.venv/bin:$PATH" TIMEGLASS_DATA_DIR=/data/artifacts
 CMD ["python", "-m", "timeglass.execution", "--child"]
 
+FROM runner AS verification
+USER root
+RUN uv pip install --python /app/.venv/bin/python pytest==9.1.1 pytest-asyncio==1.4.0
+USER timeglass
+
 FROM runner AS app
 COPY --from=web /web/apps/web/dist /app/web
 ENV TIMEGLASS_WEB_DIR=/app/web

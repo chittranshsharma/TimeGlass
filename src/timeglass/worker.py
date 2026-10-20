@@ -8,10 +8,12 @@ from typing import Any, Literal
 
 from timeglass.ai import PROMPT_VERSION, AIRateLimited, AISettings, AIUnavailable, Explainer
 from timeglass.database import LeaseLost, Repository
-from timeglass.execution import ExecutionCancelled, ExecutionFailed, execute
+from timeglass.execution import ExecutionCancelled, ExecutionFailed, execute, reclaim_job_containers
+from timeglass.export import export_pytest
 from timeglass.minimize import minimize
 from timeglass.models import Capsule, ReplayResult, digest
 from timeglass.storage import ArtifactStore
+from timeglass.verification import verify_export
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,8 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
         capsule = store.get(repo.checksum(claim["capsule_id"]))
         config = claim["config"]
         mode: Literal["native", "docker"] = "docker" if config.get("execution") == "docker" else "native"
+        if mode == "docker":
+            await reclaim_job_containers(job_id, token)
 
         async def runner(candidate: Capsule) -> ReplayResult:
             if await control():
@@ -42,6 +46,7 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
                 candidate,
                 mode=mode,
                 control=control,
+                owner=(job_id, token),
                 fixture_database_url=os.environ.get("TIMEGLASS_FIXTURE_DATABASE_URL")
                 if mode == "native"
                 else None,
@@ -54,6 +59,7 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
                     fixed=bool(config.get("fixed", False)),
                     mode=mode,
                     control=control,
+                    owner=(job_id, token),
                     fixture_database_url=os.environ.get("TIMEGLASS_FIXTURE_DATABASE_URL")
                     if mode == "native"
                     else None,
@@ -78,6 +84,16 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
                 )
             ).model_dump()
             result["execution"] = mode
+        elif claim["kind"] == "verify_export":
+            if source_job := config.get("source_job"):
+                source = repo.job(str(source_job))
+                if source["capsule_id"] != capsule.id or source["state"] != "succeeded" or source["kind"] != "minimize" or source["result"]["reason"] in {"unstable_baseline", "validation_failed"}:
+                    raise ExecutionFailed("a confirmed shorter recording is required")
+                capsule = Capsule.model_validate(source["result"]["capsule"])
+                capsule.id = digest({"job": source_job, "reduced": True})[:32]
+            bundle = export_pytest(capsule)
+            result = await verify_export(capsule, control, bundle=bundle)
+            result["export_checksum"] = store.put_bytes(bundle)
         elif claim["kind"] == "explain":
             settings = AISettings.model_validate(config)
             cache_key = digest(

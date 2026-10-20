@@ -168,6 +168,19 @@ def serve(port: int = 8765) -> None:
     uvicorn.run("timeglass.api:create_app", factory=True, host="127.0.0.1", port=port)
 
 
+@app.command("index-recordings")
+def index_recordings() -> None:
+    """Populate new search metadata from integrity-checked existing recordings."""
+    repo = Repository(os.environ["TIMEGLASS_DATABASE_URL"])
+    store = ArtifactStore(Path(os.environ.get("TIMEGLASS_DATA_DIR", ".timeglass/artifacts")))
+    count = 0
+    while records := repo.capsules(limit=50, offset=count):
+        for record in records:
+            repo.index_capsule(store.get(repo.checksum(record["id"])))
+            count += 1
+    print({"indexed_recordings": count})
+
+
 @app.command("worker")
 def worker(once: bool = False) -> None:
     url = os.environ.get("TIMEGLASS_DATABASE_URL")

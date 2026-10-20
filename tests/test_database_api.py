@@ -300,3 +300,52 @@ async def test_worker_recovers_persisted_reduction_after_abrupt_interruption(
     assert recovered["attempts"] == 2
     assert recovered["result"]["reduced_actions"] == 3
     assert recovered["result"]["attempts"] >= 7
+
+
+async def test_verified_export_job_persists_exact_bundle_and_gc_reference(repo: Repository, tmp_path: Path) -> None:
+    import hashlib
+    import io
+    import zipfile
+
+    store = ArtifactStore(tmp_path)
+    capsule_id = await seed(repo, store)
+    with TestClient(create_app(repo, store)) as client:
+        queued = client.post(f"/api/v1/capsules/{capsule_id}/export-checks", json={})
+        assert queued.status_code == 202
+        job_id = queued.json()["job_id"]
+        assert await run_one(repo, store)
+        job = repo.job(job_id)
+        assert job["state"] == "succeeded", job
+        assert job["result"]["revisions"]["faulty"]["outcome"] == "same_failure"
+        assert job["result"]["revisions"]["fixed"]["outcome"] == "passed"
+        checksum = job["result"]["export_checksum"]
+        downloaded = client.get(f"/api/v1/jobs/{job_id}/export")
+        assert downloaded.status_code == 200
+        assert hashlib.sha256(downloaded.content).hexdigest() == checksum
+        assert checksum in repo.references()
+        with zipfile.ZipFile(io.BytesIO(downloaded.content)) as archive:
+            assert "test_regression.py" in archive.namelist()
+        # Repeated download returns exactly the verified bytes, even with ZIP timestamps.
+        assert downloaded.content == client.get(f"/api/v1/jobs/{job_id}/export").content
+
+
+async def test_recording_filters_use_real_metadata_and_results(repo: Repository, tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    store = ArtifactStore(tmp_path)
+    capsule_id = await seed(repo, store)
+    second = await capture_demo("inventory")
+    second.complete = False
+    repo.save_capsule(second, store.put(second))
+    assert len(repo.capsules(complete=False)) == 1
+    assert repo.capsules(complete=False)[0]["id"] == second.id
+    assert repo.capsules(query="checkout")[0]["id"] == capsule_id
+    assert repo.capsules(project="missing") == []
+    assert len(repo.capsules(revision="faulty-v1")) == 2
+    assert repo.capsules(recorded_after=datetime(2099, 1, 1, tzinfo=UTC)) == []
+    signature = repo.capsules(project=second.project)[0]["failure_signature"]
+    assert repo.capsules(failure_signature=signature)[0]["id"] == second.id
+    repo.enqueue(capsule_id, "replay", {})
+    await run_one(repo, store)
+    assert repo.capsules(outcome="same_failure")[0]["id"] == capsule_id
+    assert repo.capsules(outcome="untried")[0]["id"] == second.id

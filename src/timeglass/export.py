@@ -94,6 +94,8 @@ async def test_checkout_invariant():
         os.environ["TIMEGLASS_TRUSTED_PROJECTS"] = str(registry)
     capsule = Capsule.model_validate_json(Path(__file__).with_name("capsule.json").read_bytes())
     result = await replay(capsule, fixed=os.environ.get("TIMEGLASS_REVISION") == "fixed", fixture_database_url=os.environ.get("TIMEGLASS_FIXTURE_DATABASE_URL"))
+    if result_path := os.environ.get("TIMEGLASS_RESULT_FILE"):
+        Path(result_path).write_text(result.model_dump_json(), encoding="utf-8")
     assert result.outcome == "passed", result.model_dump()
 """,
         )
@@ -101,8 +103,8 @@ async def test_checkout_invariant():
             "README.md",
             """# Timeglass regression bundle
 
-This bundle runs without a Timeglass API server. It contains the trusted built-in checkout-v1
-fixture, a JSON capsule, and a small replay runtime. It does not execute arbitrary projects.
+This bundle runs without a Timeglass API server. It contains a JSON recording,
+a replay runtime, and a trusted built-in fixture or explicitly allowlisted custom adapter.
 
 Install requirements in a fresh virtual environment, then run `python -m pytest -q`.
 The original faulty fixture should FAIL the regression assertion.
