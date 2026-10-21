@@ -109,6 +109,7 @@ pnpm build
 $env:TIMEGLASS_TEST_DATABASE_URL='postgresql+psycopg://timeglass@127.0.0.1:55432/timeglass_test'
 uv run pytest -q
 uv run python benchmarks/run.py --defect duplicate --attempts 100 --output benchmark.json
+uv run python benchmarks/capture_overhead.py --output .timeglass/capture-overhead.json
 ```
 
 Without the test database URL, PostgreSQL tests explicitly skip. CI is included but not remotely executed. Benchmarks report actual fixture results, not production performance. See [architecture](docs/ARCHITECTURE.md), [compatibility](docs/COMPATIBILITY.md), and [progress](docs/PROGRESS.md).

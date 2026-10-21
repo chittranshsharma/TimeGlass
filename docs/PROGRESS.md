@@ -8,14 +8,14 @@ Updated: 21 October 2026. A phase is complete only when its stated acceptance ga
 |---|---|---|
 | 0 Contracts and spike | Supported capture, fresh fixture state, and repeatable failures passed | Expand adapters only with conformance tests |
 | 1 Persistence and boot | Native startup and migrations passed; Compose API, worker, PostgreSQL, and migration service booted; artifact hashes checked | Fresh-machine installation remains unverified |
-| 2 Capture | ASGI/HTTPX capture, controls, idempotent ingestion, bounds, redaction, and completeness passed | Measure capture overhead and throughput on disclosed hardware |
+| 2 Capture | ASGI/HTTPX capture, controls, idempotent ingestion, bounds, redaction, completeness, and an ASGI JSON microbenchmark passed | Measure dependency capture and actual network/server overhead before production claims |
 | 3 Replay | Three faulty/fixed fixtures passed in native and live Docker runs; nested JSON/JSON Pointer, normalized exception evidence, and trusted named state assertions tested | Test additional custom Docker application images before claiming support |
 | 4 Recovery | Leases/fencing, checkpoints, cancellation, exact workspace/job/lease cleanup, and a real worker kill/reclaim during Docker minimization passed | Kill during artifact publication still needs a separate gate |
 | 5 Reduction | Request/payload reduction, prerequisite preservation, repeated checks, cache, and budget resume passed | Broader property and performance coverage |
 | 6 Export | Standalone faulty-fails/fixed-passes bundle passed; queued verification runs both revisions and saves the exact checked ZIP | Fresh environment on another machine |
 | 7 Dashboard | Guided plain-language flow, developer view, filters, virtualized timeline, browser Docker replay/reduction/fix/verified download passed | Cross-browser and wider accessibility review |
 | 8 AI | Groq live report/model discovery/cache passed; Ollama contract/error paths tested | User has no local model; live Ollama gate remains open |
-| 9 Demo | Three synthetic bugs, fixed revisions, replay and reduction measurements passed | Capture overhead, machine-readable charts, static prerecorded walkthrough |
+| 9 Demo | Three synthetic bugs, fixed revisions, replay/reduction measurements, and ASGI capture overhead microbenchmark passed | Machine-readable charts, static prerecorded walkthrough, broader server/load measurements |
 | 10 Hardening | Import/hash/quota/redaction/GC, bounded execution, lockfiles, migrations, Docker restrictions and local restart passed | Fresh-machine quickstart, full license review, release image/tag |
 
 ## Latest checks
@@ -27,6 +27,7 @@ Updated: 21 October 2026. A phase is complete only when its stated acceptance ga
 - The Compose stack booted at port 8766 with API, verification worker, migration service, and PostgreSQL. The stack smoke script completed capture → replay → reduce → fixed check → verified export. The exported ZIP came from persisted bytes and contained the regression test.
 - The native API/worker at http://127.0.0.1:8765 completed a real browser flow with Docker checks: a new eight-step sample; the same failure; reduction to three steps in 13 checks; the fixed revision passed; the checked ZIP downloaded successfully. At 390px, the page had no horizontal overflow. Desktop and mobile screenshots were inspected.
 - Recording metadata migration 0003 is active. Five older recordings were integrity-checked and indexed without rewriting artifacts. Search, project, revision, completeness, date, signature, and recorded outcome filters have integration coverage.
+- An alternating in-process ASGI JSON microbenchmark measured 1,000 requests per case on this Windows/Python 3.12.14 laptop: plain p50/p95 0.425/0.859 ms, captured p50/p95 0.551/1.153 ms. Its exclusions and exact method are in docs/BENCHMARKS.md; these are not production numbers.
 - Live Groq openai/gpt-oss-20b was previously verified with structured evidence and cached queued results. Ollama has no installed model, per the user's direction.
 - The dependency inventory in docs/dependency-licenses.json does **not** constitute legal clearance or container OS inventory.
 - Previous source/build scans found no match for the configured Groq credential. The .env file, runtime databases, logs, browser downloads, and artifacts remain ignored.
@@ -42,4 +43,4 @@ Native UI: http://127.0.0.1:8765; portable PostgreSQL 17.6: 127.0.0.1:55432; Doc
 1. A local Ollama model has not been installed, so live local-LLM output cannot be claimed. Core operation and Groq remain independent of it.
 2. A real OS kill/restart during active Docker minimization has passed. A kill exactly during artifact publication remains to be verified.
 3. Arbitrary imported repositories and custom Docker adapters are not automatically runnable. A trusted app factory, fixture reset, and compatible image must be supplied and verified.
-4. Capture overhead/throughput, static public walkthrough, charts, full dependency/container license review, cross-machine quickstart, and release tagging remain open. No production overhead, general reliability, or universal root-cause claim is made.
+4. Dependency and real-network capture overhead, static public walkthrough, charts, full dependency/container license review, cross-machine quickstart, and release tagging remain open. No production overhead, general reliability, or universal root-cause claim is made.
