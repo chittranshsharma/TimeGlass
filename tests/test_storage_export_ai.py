@@ -80,15 +80,28 @@ async def test_provider_contract_and_cache(provider: str, monkeypatch: pytest.Mo
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
+        if request.url.path.endswith("/tags"):
+            assert provider == "ollama" and request.url.path == "/api/tags"
+            return httpx.Response(200, json={"models": [{"name": "test-model"}]})
         if request.url.path.endswith("/models"):
+            assert provider == "groq"
             return httpx.Response(200, json={"data": [{"id": "test-model"}]})
         payload = json.loads(request.content)
         assert payload["stream"] is False
-        assert payload["max_tokens"] == 1200
-        assert payload["response_format"]["type"] == "json_schema"
-        schema = payload["response_format"]["json_schema"]["schema"]
+        if provider == "ollama":
+            assert request.url.path == "/api/chat"
+            assert payload["options"] == {"temperature": 0, "num_predict": 1200}
+            assert "response_format" not in payload
+            schema = payload["format"]
+        else:
+            assert request.url.path == "/openai/v1/chat/completions"
+            assert payload["max_tokens"] == 1200
+            assert payload["response_format"]["type"] == "json_schema"
+            schema = payload["response_format"]["json_schema"]["schema"]
         assert "audit" in schema["$defs"]["EvidenceClaim"]["properties"]["event_ids"]["items"]["enum"]
         assert "test-key-not-real" not in request.content.decode()
+        if provider == "ollama":
+            return httpx.Response(200, json={"message": {"content": json.dumps(report())}, "done": True})
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(report())}}]})
 
     explainer = Explainer(
@@ -124,7 +137,7 @@ async def test_ai_rejects_invalid_reports_and_throttling(mode: str) -> None:
         if mode == "oversized":
             return httpx.Response(200, content=b"x" * 128001)
         content = "not json" if mode == "malformed" else json.dumps(report("imaginary-id"))
-        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+        return httpx.Response(200, json={"message": {"content": content}, "done": True})
 
     with pytest.raises((AIUnavailable, ValidationError)):
         await Explainer(

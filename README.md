@@ -1,12 +1,47 @@
 # Timeglass
 
-Capture a supported backend defect, reproduce it in clean fixture state, shrink the reproducer, and export a standalone pytest regression test. Investigate in a dark React dashboard. Groq and local Ollama are optional; no paid infrastructure is required.
+**Turn a backend bug into a small, repeatable test.** Record supported API activity, replay the failure against clean state, remove unnecessary steps, check a corrected revision, and download a standalone pytest regression test. The dashboard explains each step in plain language, with technical evidence one click away.
 
-**Working supported release:** three synthetic FastAPI defects, native and Docker replay, request/payload reduction, durable PostgreSQL jobs, capture ingestion, checked regression exports, and a guided React dashboard. Live Groq and Docker checks passed. Ollama is contract-tested but awaits an installed model. This is not a universal production recorder. See [compatibility](docs/COMPATIBILITY.md) and [verification status](docs/PROGRESS.md).
+Local-first and free to run. PostgreSQL and the core investigation flow need no AI account; Groq and Ollama are optional. This release supports three built-in FastAPI fixtures and explicitly registered trusted local adapters—it is **not** a universal production recorder. [See exact compatibility](docs/COMPATIBILITY.md).
+
+![Timeglass dashboard showing the duplicate-order investigation and evidence timeline](docs/images/dashboard.png)
+
+### What the working release does
+
+| Capture | Investigate | Turn it into a test |
+|---|---|---|
+| ASGI requests and supported HTTPX dependency replies, with bounded redaction | Reproduce a specific failure, inspect the timeline, shorten actions and payloads, compare a corrected revision | Run an exported pytest bundle against faulty and fixed revisions before offering the checked ZIP |
+
+The PostgreSQL-backed worker persists progress across refreshes. The native host worker can run network-disabled Docker replay; Compose uses isolated child processes inside its worker container. The UI supports search, filters, deep links, keyboard navigation, cancellation, and optional evidence-cited AI explanations. See [architecture](docs/ARCHITECTURE.md) and the [observed phase gates](docs/PROGRESS.md).
+
+![The reduction view showing eight recorded actions shortened to three](docs/images/reduction.png)
+
+<details><summary>See the mobile dashboard</summary><p><img src="docs/images/mobile.png" width="300" alt="Timeglass guided investigation at a 390-pixel mobile width"></p></details>
+
+### Measured on the synthetic fixtures
+
+These are **observed local, sequential in-process results**, not production benchmarks, user productivity estimates, or guarantees for arbitrary applications. Each failure was checked 100 times in a freshly reset fixture; reduction also ran repeated baseline and final checks.
+
+| Synthetic defect | Same failure | Actions kept | Request JSON bytes | Reduction checks | Corrected revision |
+|---|---:|---:|---:|---:|---|
+| Duplicate order | 100/100 | 8 → 3 | 818 → 365 | 13 | Passed |
+| Timeout retry | 100/100 | 7 → 2 | 627 → 218 | 10 | Passed |
+| Inventory oversell | 100/100 | 8 → 3 | 718 → 353 | 15 | Passed |
+
+An additional in-process ASGI microbenchmark on the development laptop measured median request latency of **0.425 ms** without capture and **0.551 ms** with capture (**+0.127 ms**). It excludes sockets, dependencies, database and upload; it is not a real-network overhead claim. [Methods, environment and limitations](docs/BENCHMARKS.md). The [prerecorded walkthrough](docs/walkthrough.html) is a self-contained offline HTML file; download or clone the repository and open it locally to interact with it.
 
 ## Open this installation
 
-From this repository in PowerShell:
+For a fresh local Docker setup, install Docker Desktop and run from the repository root:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Open **http://127.0.0.1:8765** and click **Try this example**. This starts PostgreSQL, migrations, the API, and the verification worker; no Groq key or Ollama model is required. The Compose worker runs bounded child processes inside its container, not host-Docker replay. The default port must be free; set `$env:TIMEGLASS_PORT='8766'` before starting if another service uses 8765. `docker compose down` stops the stack without deleting its named data volumes. A completely fresh second-machine installation remains unverified; report any platform-specific issue.
+
+To reopen the native Windows development installation used for the measurements, run from this repository in PowerShell:
 
 ```powershell
 powershell -NoProfile -File scripts/start-local.ps1
@@ -77,9 +112,9 @@ For built-in database-backed fixtures, explicitly set `TIMEGLASS_FIXTURE_DATABAS
 
 Save `GROQ_API_KEY` in ignored `.env`. Choose Groq and a discovered structured-output-compatible model in the dashboard. Only clicking Explain sends bounded, redacted evidence. Successful reports are cached in PostgreSQL by evidence/provider/model/prompt version. Rate limits receive bounded cancellable retries; long provider delays fail cleanly without retrying early. No automatic provider switch or paid upgrade. Your provider account's limits still apply.
 
-For Ollama, install your own model and start its loopback server, then choose **Ollama** and that model. No model is installed automatically. `OLLAMA_BASE_URL` defaults to `http://127.0.0.1:11434`; only loopback HTTP endpoints are accepted. Use native mode for host Ollama: container loopback does not address the host.
+For Ollama, [install Ollama](https://docs.ollama.com/quickstart), download a local model, and start its loopback server. Select **Ollama** and a discovered model in the dashboard. No model is installed automatically. `OLLAMA_BASE_URL` defaults to `http://127.0.0.1:11434`; only loopback HTTP endpoints are accepted. Use native mode for host Ollama: container loopback does not address the host. Timeglass uses Ollama's native [`/api/tags`](https://docs.ollama.com/api/tags) and [`/api/chat` structured output](https://docs.ollama.com/capabilities/structured-outputs), not a cloud fallback.
 
-Both providers use the same validated JSON schema. Facts must cite existing action IDs; invalid output is rejected. AI cannot execute fixes or decide replay outcomes. Schema compatibility depends on the chosen local model/runtime and has not been verified live here.
+Both providers validate against the same report schema. Facts must cite existing action IDs; invalid output is rejected. AI cannot execute fixes or decide replay outcomes. Ollama request/response contracts are tested, but **live local-model output has not been verified** because no model is installed on this machine. Compatibility can vary by local model/runtime.
 
 ## Docker
 
@@ -113,3 +148,5 @@ uv run python benchmarks/capture_overhead.py --output .timeglass/capture-overhea
 ```
 
 Without the test database URL, PostgreSQL tests explicitly skip. CI is included but not remotely executed. Benchmarks report actual fixture results, not production performance. See [architecture](docs/ARCHITECTURE.md), [compatibility](docs/COMPATIBILITY.md), and [progress](docs/PROGRESS.md).
+
+MIT licensed (© 2026 Chittransh Sharma). See [LICENSE](LICENSE). Third-party packages and container-base licenses remain subject to their own terms; the [dependency metadata inventory](docs/dependency-licenses.json) is not legal clearance.

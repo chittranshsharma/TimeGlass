@@ -47,7 +47,7 @@ class AISettings(Contract):
             or parts.path not in {"", "/"}
         ):
             raise ValueError("Ollama must use an explicit loopback HTTP endpoint; cloud fallback is disabled")
-        return self.ollama_url.rstrip("/") + "/v1"
+        return self.ollama_url.rstrip("/") + "/api"
 
 
 class AIUnavailable(Exception):
@@ -81,8 +81,11 @@ class Explainer:
         async with httpx.AsyncClient(
             transport=self.transport, timeout=10, follow_redirects=False, trust_env=False
         ) as client:
-            response = await client.get(self.settings.endpoint() + "/models", headers=self.headers())
+            path = "/tags" if self.settings.provider == "ollama" else "/models"
+            response = await client.get(self.settings.endpoint() + path, headers=self.headers())
             response.raise_for_status()
+            if self.settings.provider == "ollama":
+                return [str(model["name"]) for model in response.json()["models"]]
             return [str(model["id"]) for model in response.json()["data"]]
 
     async def explain(self, capsule: Capsule) -> Explanation:
@@ -118,28 +121,28 @@ class Explainer:
         async with httpx.AsyncClient(
             transport=self.transport, timeout=60, follow_redirects=False, trust_env=False
         ) as client:
+            body = {
+                "model": self.settings.model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": serialized},
+                ],
+                "stream": False,
+            }
+            if self.settings.provider == "ollama":
+                body["format"] = schema
+                body["options"] = {"temperature": 0, "num_predict": 1200}
+                path = "/chat"
+            else:
+                body["temperature"] = 0
+                body["max_tokens"] = 1200
+                body["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {"name": "incident_explanation", "strict": True, "schema": schema},
+                }
+                path = "/chat/completions"
             async with client.stream(
-                "POST",
-                self.settings.endpoint() + "/chat/completions",
-                headers=self.headers(),
-                json={
-                    "model": self.settings.model,
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": serialized},
-                    ],
-                    "temperature": 0,
-                    "max_tokens": 1200,
-                    "stream": False,
-                    "response_format": {
-                        "type": "json_schema",
-                        "json_schema": {
-                            "name": "incident_explanation",
-                            "strict": True,
-                            "schema": schema,
-                        },
-                    },
-                },
+                "POST", self.settings.endpoint() + path, headers=self.headers(), json=body,
             ) as response:
                 if response.status_code == 429:
                     try:
@@ -156,7 +159,12 @@ class Explainer:
                 import json
 
                 envelope = json.loads(chunks)
-        report = Explanation.model_validate_json(envelope["choices"][0]["message"]["content"])
+        content = (
+            envelope["message"]["content"]
+            if self.settings.provider == "ollama"
+            else envelope["choices"][0]["message"]["content"]
+        )
+        report = Explanation.model_validate_json(content)
         if any(not set(fact.event_ids).issubset(valid_ids) for fact in report.facts):
             raise AIUnavailable("model invented an evidence reference; report rejected")
         if len(self.cache) >= 64:
