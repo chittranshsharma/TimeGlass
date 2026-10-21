@@ -2,7 +2,7 @@
 
 Capture a supported backend defect, reproduce it in clean fixture state, shrink the reproducer, and export a standalone pytest regression test. Investigate in a dark React dashboard. Groq and local Ollama are optional; no paid infrastructure is required.
 
-**Working supported release:** three synthetic FastAPI defects, native subprocess replay, request/payload reduction, durable PostgreSQL jobs, capture ingestion, regression exports, and the React investigation dashboard. Live Groq verified. Docker live verification awaits host virtualization; Ollama is contract-tested but awaits an installed model. This is not a universal production recorder. See [compatibility](docs/COMPATIBILITY.md) and [verification status](docs/PROGRESS.md).
+**Working supported release:** three synthetic FastAPI defects, native and Docker replay, request/payload reduction, durable PostgreSQL jobs, capture ingestion, checked regression exports, and a guided React dashboard. Live Groq and Docker checks passed. Ollama is contract-tested but awaits an installed model. This is not a universal production recorder. See [compatibility](docs/COMPATIBILITY.md) and [verification status](docs/PROGRESS.md).
 
 ## Open this installation
 
@@ -37,13 +37,11 @@ API and worker share `.env` and `.timeglass/artifacts`. Never commit `.env`. Bro
 
 ## Browser walkthrough
 
-1. Select Duplicate webhook, Timeout retry, or Inventory oversell; click **Record example**. These are synthetic defects, not production incidents.
-2. Inspect recorded requests, dependency calls, controlled inputs and the explicit failure assertion.
-3. Click **Replay failure**. Missing recordings produce divergence rather than live dependency calls.
-4. Click **Minimize**; inspect retained/removed actions, request bytes, actual checks and stopping reason.
-5. Click **Check fixed revision** to verify the corrected fixture implementation.
-6. Download **Export reduced test**. Open the saved reduced capsule to investigate it independently.
-7. Optionally choose Groq or Ollama in **AI report**, select a discovered model, and click **Explain**.
+1. Choose **Order created twice**, **Order repeated after a delay**, or **Not enough stock**, then click **Try this example**. These are synthetic defects, not production incidents.
+2. Read the steps and evidence in **What happened**. Switch on **Developer view** for routes, status codes, raw JSON, and the check location.
+3. Follow the four guided actions: **Run it again**, **Find the shortest example**, **Check the fix**, and **Prepare a test**. The last action runs the exported test against both faulty and fixed revisions before **Download the checked test** appears.
+4. Use **Filter recordings** to narrow the list by app, version, completeness, date, or observed check result. Open **Shorter example** for retained/removed actions and stopping reason.
+5. Optionally choose Groq or Ollama in **AI explanation**, select a discovered model, and click **Explain what happened**.
 
 Job state survives refresh. The timeline is virtualized, supports arrow keys, and selected events are deep-linked. SSE progress reconnects with polling fallback. Cancellation, incomplete capture and model failures are explicit.
 
@@ -83,18 +81,22 @@ For Ollama, install your own model and start its loopback server, then choose **
 
 Both providers use the same validated JSON schema. Facts must cite existing action IDs; invalid output is rejected. AI cannot execute fixes or decide replay outcomes. Schema compatibility depends on the chosen local model/runtime and has not been verified live here.
 
-## Docker after your restart
+## Docker
 
 ```powershell
 powershell -NoProfile -File scripts/verify-docker.ps1
-# Full core stack: stop native services to free port 8765 first.
-powershell -NoProfile -File scripts/stop-local.ps1
+# Run the core stack alongside the native app on port 8766:
+$env:TIMEGLASS_PORT='8766'
 docker compose up --build -d
+uv run python scripts/smoke_stack.py --url http://127.0.0.1:8766
+# Optional live crash/recovery check; clears only disposable timeglass_test metadata.
+$env:TIMEGLASS_TEST_DATABASE_URL='postgresql+psycopg://timeglass@127.0.0.1:55432/timeglass_test'
+uv run python scripts/verify_worker_crash.py
 ```
 
-The verification script builds the pinned runner and checks three faulty/fixed scenarios, cancellation and leftover runners. It has **not passed on this host yet**: WSL virtualization is disabled. It does not modify Windows features or reboot. Compose configuration passed, but image builds/core stack startup await an engine.
+The verification script passed on this host with Docker Engine 29.9.1. It checks three faulty/fixed scenarios, cancellation, and lease-scoped cleanup. The separate Compose smoke script checks capture, replay, minimization, fixed revision, and the saved verified export. The optional crash script terminates only the worker it starts; it requires a migrated disposable database whose name ends in _test. For the default port, stop native API/worker first and omit TIMEGLASS_PORT. These scripts do not modify Windows features or reboot.
 
-Docker replay uses no network, read-only filesystem, non-root image, CPU/memory/PID limits, dropped capabilities and no host mounts/socket. API receives no Docker socket. Compose's worker executes child processes inside its worker container; per-replay Docker requires the native host worker with engine access. Do not assume identical isolation between modes. Never use broad Docker prune commands for cleanup.
+Docker replay uses no network, read-only filesystem, non-root image, CPU/memory/PID limits, dropped capabilities and no host mounts/socket. API receives no Docker socket. Compose's worker executes child processes inside its worker container; per-replay Docker requires the native host worker with engine access. These modes have different isolation. Never use broad Docker prune commands for cleanup.
 
 ## Verify and benchmark
 

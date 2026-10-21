@@ -12,6 +12,7 @@ from timeglass.api import create_app
 from timeglass.database import CapsuleRecord, Job, LeaseLost, Repository, now
 from timeglass.demo import capture_demo
 from timeglass.minimize import minimize
+from timeglass.models import Predicate
 from timeglass.replay import replay
 from timeglass.storage import ArtifactStore
 from timeglass.worker import run_one
@@ -74,6 +75,18 @@ async def test_real_postgres_fixture_is_reset_for_each_replay(repo: Repository) 
             )
             == 0
         )
+
+
+async def test_named_state_assertion_reads_fresh_postgres_fixture(repo: Repository) -> None:
+    capsule = await capture_demo()
+    capsule.predicate = Predicate(
+        kind="fixture", action_id="audit", status=200,
+        field="duplicate_order_count", equals=1, healthy_equals=0,
+    )
+    url = os.environ["TIMEGLASS_TEST_DATABASE_URL"]
+    for _ in range(2):
+        assert (await replay(capsule, fixture_database_url=url)).outcome == "same_failure"
+    assert (await replay(capsule, fixed=True, fixture_database_url=url)).outcome == "passed"
 
 
 async def test_concurrent_claim_and_stale_worker_fencing(repo: Repository, tmp_path: Path) -> None:
