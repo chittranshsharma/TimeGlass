@@ -1,0 +1,2021 @@
+{
+ "duplicate": {
+  "capsule": {
+   "schema_version": 1,
+   "id": "02206dd3175b4da594512819730358b3",
+   "project": "checkout-demo",
+   "revision": "faulty-v1",
+   "fixture": "checkout-v1",
+   "actions": [
+    {
+     "id": "noise-0",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 1.676300002145581,
+     "elapsed_ms": 91.05699999781791,
+     "exception": null
+    },
+    {
+     "id": "noise-1",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.313000004098285,
+     "elapsed_ms": 96.93809999589575,
+     "exception": null
+    },
+    {
+     "id": "noise-2",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.21919999562669545,
+     "elapsed_ms": 100.74190000159433,
+     "exception": null
+    },
+    {
+     "id": "noise-3",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.2240999965579249,
+     "elapsed_ms": 103.97899999952642,
+     "exception": null
+    },
+    {
+     "id": "noise-4",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.18759999511530623,
+     "elapsed_ms": 107.34550000051968,
+     "exception": null
+    },
+    {
+     "id": "first",
+     "request": {
+      "method": "POST",
+      "path": "/webhook",
+      "headers": {
+       "accept": "*/*",
+       "content-type": "application/json"
+      },
+      "body": {
+       "event_id": "evt-1",
+       "order_id": "order-1",
+       "metadata": {
+        "campaign": "demo",
+        "debug": true
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "accepted": true,
+       "processed_at": "2026-12-30T18:14:28.008125+00:00",
+       "receipt": "796689f8-b81e-4716-bc78-711c0c77a402"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 1.1032999973394908,
+     "elapsed_ms": 110.1593999992474,
+     "exception": null
+    },
+    {
+     "id": "duplicate",
+     "request": {
+      "method": "POST",
+      "path": "/webhook",
+      "headers": {
+       "accept": "*/*",
+       "content-type": "application/json"
+      },
+      "body": {
+       "event_id": "evt-1",
+       "order_id": "order-1",
+       "metadata": {
+        "campaign": "demo",
+        "debug": true
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "accepted": true,
+       "processed_at": "2026-12-30T18:14:28.011138+00:00",
+       "receipt": "09e187f9-37bd-47c6-b5d7-53d56bd3bddb"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.6782999989809468,
+     "elapsed_ms": 113.69489999924554,
+     "exception": null
+    },
+    {
+     "id": "audit",
+     "request": {
+      "method": "GET",
+      "path": "/audit",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "violation": "duplicate_order",
+       "orders": [
+        "order-1"
+       ]
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.37460000021383166,
+     "elapsed_ms": 116.58879999595229,
+     "exception": null
+    }
+   ],
+   "dependencies": [
+    {
+     "id": "9031ebd4725a427089ca75f3395b7a33",
+     "scope": "first",
+     "method": "POST",
+     "url": "https://payment.invalid/verify",
+     "body": {
+      "event_id": "evt-1"
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "verified": true
+      }
+     },
+     "error": null
+    },
+    {
+     "id": "d5075029873b4764a672f14e3ad00a18",
+     "scope": "duplicate",
+     "method": "POST",
+     "url": "https://payment.invalid/verify",
+     "body": {
+      "event_id": "evt-1"
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "verified": true
+      }
+     },
+     "error": null
+    }
+   ],
+   "predicate": {
+    "kind": "response",
+    "action_id": "audit",
+    "status": 200,
+    "field": "violation",
+    "equals": "duplicate_order",
+    "healthy_equals": null
+   },
+   "complete": true,
+   "limitations": [],
+   "redaction_version": 1,
+   "controlled_values": [
+    {
+     "scope": "first",
+     "kind": "clock",
+     "value": "2026-12-30T18:14:28.008125+00:00"
+    },
+    {
+     "scope": "first",
+     "kind": "uuid",
+     "value": "796689f8-b81e-4716-bc78-711c0c77a402"
+    },
+    {
+     "scope": "duplicate",
+     "kind": "clock",
+     "value": "2026-12-30T18:14:28.011138+00:00"
+    },
+    {
+     "scope": "duplicate",
+     "kind": "uuid",
+     "value": "09e187f9-37bd-47c6-b5d7-53d56bd3bddb"
+    }
+   ],
+   "controls_enabled": true,
+   "captured_at": "2026-12-30T18:14:28.014647+00:00",
+   "runtime": {
+    "python": "3.12.13",
+    "sdk": "0.2.0",
+    "fixture_adapter": "1"
+   },
+   "immutable_fields": [
+    "id",
+    "event_id",
+    "order_id"
+   ]
+  },
+  "reduction": {
+   "capsule": {
+    "schema_version": 1,
+    "id": "02206dd3175b4da594512819730358b3",
+    "project": "checkout-demo",
+    "revision": "faulty-v1",
+    "fixture": "checkout-v1",
+    "actions": [
+     {
+      "id": "first",
+      "request": {
+       "method": "POST",
+       "path": "/webhook",
+       "headers": {
+        "accept": "*/*",
+        "content-type": "application/json"
+       },
+       "body": {
+        "event_id": "evt-1",
+        "order_id": "order-1"
+       }
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "accepted": true,
+        "processed_at": "2026-12-30T18:14:28.008125+00:00",
+        "receipt": "796689f8-b81e-4716-bc78-711c0c77a402"
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 1.1032999973394908,
+      "elapsed_ms": 110.1593999992474,
+      "exception": null
+     },
+     {
+      "id": "duplicate",
+      "request": {
+       "method": "POST",
+       "path": "/webhook",
+       "headers": {
+        "accept": "*/*",
+        "content-type": "application/json"
+       },
+       "body": {
+        "event_id": "evt-1",
+        "order_id": "order-1"
+       }
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "accepted": true,
+        "processed_at": "2026-12-30T18:14:28.011138+00:00",
+        "receipt": "09e187f9-37bd-47c6-b5d7-53d56bd3bddb"
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.6782999989809468,
+      "elapsed_ms": 113.69489999924554,
+      "exception": null
+     },
+     {
+      "id": "audit",
+      "request": {
+       "method": "GET",
+       "path": "/audit",
+       "headers": {
+        "accept": "*/*"
+       },
+       "body": null
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "violation": "duplicate_order",
+        "orders": [
+         "order-1"
+        ]
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.37460000021383166,
+      "elapsed_ms": 116.58879999595229,
+      "exception": null
+     }
+    ],
+    "dependencies": [
+     {
+      "id": "9031ebd4725a427089ca75f3395b7a33",
+      "scope": "first",
+      "method": "POST",
+      "url": "https://payment.invalid/verify",
+      "body": {
+       "event_id": "evt-1"
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "verified": true
+       }
+      },
+      "error": null
+     },
+     {
+      "id": "d5075029873b4764a672f14e3ad00a18",
+      "scope": "duplicate",
+      "method": "POST",
+      "url": "https://payment.invalid/verify",
+      "body": {
+       "event_id": "evt-1"
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "verified": true
+       }
+      },
+      "error": null
+     }
+    ],
+    "predicate": {
+     "kind": "response",
+     "action_id": "audit",
+     "status": 200,
+     "field": "violation",
+     "equals": "duplicate_order",
+     "healthy_equals": null
+    },
+    "complete": true,
+    "limitations": [],
+    "redaction_version": 1,
+    "controlled_values": [
+     {
+      "scope": "first",
+      "kind": "clock",
+      "value": "2026-12-30T18:14:28.008125+00:00"
+     },
+     {
+      "scope": "first",
+      "kind": "uuid",
+      "value": "796689f8-b81e-4716-bc78-711c0c77a402"
+     },
+     {
+      "scope": "duplicate",
+      "kind": "clock",
+      "value": "2026-12-30T18:14:28.011138+00:00"
+     },
+     {
+      "scope": "duplicate",
+      "kind": "uuid",
+      "value": "09e187f9-37bd-47c6-b5d7-53d56bd3bddb"
+     }
+    ],
+    "controls_enabled": true,
+    "captured_at": "2026-12-30T18:14:28.014647+00:00",
+    "runtime": {
+     "python": "3.12.13",
+     "sdk": "0.2.0",
+     "fixture_adapter": "1"
+    },
+    "immutable_fields": [
+     "id",
+     "event_id",
+     "order_id"
+    ]
+   },
+   "attempts": 13,
+   "original_actions": 8,
+   "reduced_actions": 3,
+   "reason": "locally_reduced",
+   "checks": [
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "passed",
+    "passed",
+    "same_failure",
+    "passed",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure"
+   ],
+   "trail": [
+    {
+     "number": 1,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       7
+      ]
+     ],
+     "bytes": 818,
+     "outcome": "same_failure",
+     "ms": 22.18350000475766
+    },
+    {
+     "number": 2,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       7
+      ]
+     ],
+     "bytes": 818,
+     "outcome": "same_failure",
+     "ms": 22.89240000391146
+    },
+    {
+     "number": 3,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       7
+      ]
+     ],
+     "bytes": 818,
+     "outcome": "same_failure",
+     "ms": 22.23750000121072
+    },
+    {
+     "number": 4,
+     "stage": "requests",
+     "steps": [
+      [
+       4,
+       7
+      ]
+     ],
+     "bytes": 526,
+     "outcome": "same_failure",
+     "ms": 12.82560000254307
+    },
+    {
+     "number": 5,
+     "stage": "requests",
+     "steps": [
+      [
+       6,
+       7
+      ]
+     ],
+     "bytes": 263,
+     "outcome": "passed",
+     "ms": 7.808100002876017
+    },
+    {
+     "number": 6,
+     "stage": "requests",
+     "steps": [
+      [
+       4,
+       5
+      ],
+      [
+       7,
+       7
+      ]
+     ],
+     "bytes": 336,
+     "outcome": "passed",
+     "ms": 10.16410000011092
+    },
+    {
+     "number": 7,
+     "stage": "requests",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 453,
+     "outcome": "same_failure",
+     "ms": 10.333700003684498
+    },
+    {
+     "number": 8,
+     "stage": "requests",
+     "steps": [
+      [
+       5,
+       5
+      ],
+      [
+       7,
+       7
+      ]
+     ],
+     "bytes": 263,
+     "outcome": "passed",
+     "ms": 7.670500002859626
+    },
+    {
+     "number": 9,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 409,
+     "outcome": "same_failure",
+     "ms": 10.448699998960365
+    },
+    {
+     "number": 10,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 365,
+     "outcome": "same_failure",
+     "ms": 10.284500000125263
+    },
+    {
+     "number": 11,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 365,
+     "outcome": "same_failure",
+     "ms": 10.1859999995213
+    },
+    {
+     "number": 12,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 365,
+     "outcome": "same_failure",
+     "ms": 10.285200005455408
+    },
+    {
+     "number": 13,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 365,
+     "outcome": "same_failure",
+     "ms": 10.268900005030446
+    }
+   ],
+   "original_bytes": 818,
+   "reduced_bytes": 365
+  },
+  "broken": {
+   "outcome": "same_failure",
+   "responses": {
+    "first": {
+     "status": 200,
+     "body": {
+      "accepted": true,
+      "processed_at": "2026-12-30T18:14:28.008125+00:00",
+      "receipt": "796689f8-b81e-4716-bc78-711c0c77a402"
+     }
+    },
+    "duplicate": {
+     "status": 200,
+     "body": {
+      "accepted": true,
+      "processed_at": "2026-12-30T18:14:28.011138+00:00",
+      "receipt": "09e187f9-37bd-47c6-b5d7-53d56bd3bddb"
+     }
+    },
+    "audit": {
+     "status": 200,
+     "body": {
+      "violation": "duplicate_order",
+      "orders": [
+       "order-1"
+      ]
+     }
+    }
+   },
+   "diagnostics": [],
+   "consumed": 2,
+   "execution": "native",
+   "duration_ms": 10.540700001001824,
+   "controlled_inputs": [
+    "clock",
+    "uuid"
+   ],
+   "differences": [],
+   "used": {
+    "first": [
+     "9031ebd4725a427089ca75f3395b7a33"
+    ],
+    "duplicate": [
+     "d5075029873b4764a672f14e3ad00a18"
+    ]
+   }
+  },
+  "fixed": {
+   "outcome": "passed",
+   "responses": {
+    "first": {
+     "status": 200,
+     "body": {
+      "accepted": true,
+      "processed_at": "2026-12-30T18:14:28.008125+00:00",
+      "receipt": "796689f8-b81e-4716-bc78-711c0c77a402"
+     }
+    },
+    "duplicate": {
+     "status": 200,
+     "body": {
+      "accepted": true,
+      "duplicate_ignored": true
+     }
+    },
+    "audit": {
+     "status": 200,
+     "body": {
+      "violation": null,
+      "orders": []
+     }
+    }
+   },
+   "diagnostics": [
+    "unused interactions after revision change: 1"
+   ],
+   "consumed": 1,
+   "execution": "native",
+   "duration_ms": 9.92219999898225,
+   "controlled_inputs": [
+    "clock",
+    "uuid"
+   ],
+   "differences": [
+    {
+     "action_id": "duplicate",
+     "recorded": {
+      "status": 200,
+      "body": {
+       "accepted": true,
+       "processed_at": "2026-12-30T18:14:28.011138+00:00",
+       "receipt": "09e187f9-37bd-47c6-b5d7-53d56bd3bddb"
+      }
+     },
+     "replayed": {
+      "status": 200,
+      "body": {
+       "accepted": true,
+       "duplicate_ignored": true
+      }
+     }
+    },
+    {
+     "action_id": "audit",
+     "recorded": {
+      "status": 200,
+      "body": {
+       "violation": "duplicate_order",
+       "orders": [
+        "order-1"
+       ]
+      }
+     },
+     "replayed": {
+      "status": 200,
+      "body": {
+       "violation": null,
+       "orders": []
+      }
+     }
+    }
+   ],
+   "used": {
+    "first": [
+     "9031ebd4725a427089ca75f3395b7a33"
+    ]
+   }
+  }
+ },
+ "timeout": {
+  "capsule": {
+   "schema_version": 1,
+   "id": "c25e058392bc4cd88b2ea706894a73c7",
+   "project": "payment-retry",
+   "revision": "faulty-v1",
+   "fixture": "timeout-v1",
+   "actions": [
+    {
+     "id": "noise-0",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.32389999978477135,
+     "elapsed_ms": 4.301399996620603,
+     "exception": null
+    },
+    {
+     "id": "noise-1",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.14620000001741573,
+     "elapsed_ms": 6.879699998535216,
+     "exception": null
+    },
+    {
+     "id": "noise-2",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.14119999832473695,
+     "elapsed_ms": 9.25229999847943,
+     "exception": null
+    },
+    {
+     "id": "noise-3",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.14709999959450215,
+     "elapsed_ms": 11.5728999953717,
+     "exception": null
+    },
+    {
+     "id": "noise-4",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.1405000002705492,
+     "elapsed_ms": 13.889099995139986,
+     "exception": null
+    },
+    {
+     "id": "first",
+     "request": {
+      "method": "POST",
+      "path": "/charge",
+      "headers": {
+       "accept": "*/*",
+       "content-type": "application/json"
+      },
+      "body": {
+       "event_id": "evt-1",
+       "order_id": "order-1",
+       "metadata": {
+        "campaign": "demo",
+        "debug": true
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "accepted": true
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 1.1273999989498407,
+     "elapsed_ms": 16.269799998553935,
+     "exception": null
+    },
+    {
+     "id": "audit",
+     "request": {
+      "method": "GET",
+      "path": "/audit",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "violation": "duplicate_order",
+       "orders": [
+        "order-1"
+       ]
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.3378999972483143,
+     "elapsed_ms": 19.608499998867046,
+     "exception": null
+    }
+   ],
+   "dependencies": [
+    {
+     "id": "d70ec72c7ce04f94af2edd04c1999acf",
+     "scope": "first",
+     "method": "POST",
+     "url": "https://payment.invalid/verify",
+     "body": {
+      "event_id": "evt-1"
+     },
+     "response": null,
+     "error": "timeout"
+    },
+    {
+     "id": "59a0fe0c02a44cad919980ddc23a5257",
+     "scope": "first",
+     "method": "POST",
+     "url": "https://payment.invalid/verify",
+     "body": {
+      "event_id": "evt-1"
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "verified": true
+      }
+     },
+     "error": null
+    }
+   ],
+   "predicate": {
+    "kind": "response",
+    "action_id": "audit",
+    "status": 200,
+    "field": "violation",
+    "equals": "duplicate_order",
+    "healthy_equals": null
+   },
+   "complete": true,
+   "limitations": [],
+   "redaction_version": 1,
+   "controlled_values": [],
+   "controls_enabled": true,
+   "captured_at": "2026-12-30T18:14:28.225568+00:00",
+   "runtime": {
+    "python": "3.12.13",
+    "sdk": "0.2.0",
+    "fixture_adapter": "1"
+   },
+   "immutable_fields": [
+    "id",
+    "event_id",
+    "order_id"
+   ]
+  },
+  "reduction": {
+   "capsule": {
+    "schema_version": 1,
+    "id": "c25e058392bc4cd88b2ea706894a73c7",
+    "project": "payment-retry",
+    "revision": "faulty-v1",
+    "fixture": "timeout-v1",
+    "actions": [
+     {
+      "id": "first",
+      "request": {
+       "method": "POST",
+       "path": "/charge",
+       "headers": {
+        "accept": "*/*",
+        "content-type": "application/json"
+       },
+       "body": {
+        "event_id": "evt-1",
+        "order_id": "order-1"
+       }
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "accepted": true
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 1.1273999989498407,
+      "elapsed_ms": 16.269799998553935,
+      "exception": null
+     },
+     {
+      "id": "audit",
+      "request": {
+       "method": "GET",
+       "path": "/audit",
+       "headers": {
+        "accept": "*/*"
+       },
+       "body": null
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "violation": "duplicate_order",
+        "orders": [
+         "order-1"
+        ]
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.3378999972483143,
+      "elapsed_ms": 19.608499998867046,
+      "exception": null
+     }
+    ],
+    "dependencies": [
+     {
+      "id": "d70ec72c7ce04f94af2edd04c1999acf",
+      "scope": "first",
+      "method": "POST",
+      "url": "https://payment.invalid/verify",
+      "body": {
+       "event_id": "evt-1"
+      },
+      "response": null,
+      "error": "timeout"
+     },
+     {
+      "id": "59a0fe0c02a44cad919980ddc23a5257",
+      "scope": "first",
+      "method": "POST",
+      "url": "https://payment.invalid/verify",
+      "body": {
+       "event_id": "evt-1"
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "verified": true
+       }
+      },
+      "error": null
+     }
+    ],
+    "predicate": {
+     "kind": "response",
+     "action_id": "audit",
+     "status": 200,
+     "field": "violation",
+     "equals": "duplicate_order",
+     "healthy_equals": null
+    },
+    "complete": true,
+    "limitations": [],
+    "redaction_version": 1,
+    "controlled_values": [],
+    "controls_enabled": true,
+    "captured_at": "2026-12-30T18:14:28.225568+00:00",
+    "runtime": {
+     "python": "3.12.13",
+     "sdk": "0.2.0",
+     "fixture_adapter": "1"
+    },
+    "immutable_fields": [
+     "id",
+     "event_id",
+     "order_id"
+    ]
+   },
+   "attempts": 10,
+   "original_actions": 7,
+   "reduced_actions": 2,
+   "reason": "locally_reduced",
+   "checks": [
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "passed",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure"
+   ],
+   "trail": [
+    {
+     "number": 1,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       6
+      ]
+     ],
+     "bytes": 627,
+     "outcome": "same_failure",
+     "ms": 19.83180000388529
+    },
+    {
+     "number": 2,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       6
+      ]
+     ],
+     "bytes": 627,
+     "outcome": "same_failure",
+     "ms": 19.87669999653008
+    },
+    {
+     "number": 3,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       6
+      ]
+     ],
+     "bytes": 627,
+     "outcome": "same_failure",
+     "ms": 19.286599999759346
+    },
+    {
+     "number": 4,
+     "stage": "requests",
+     "steps": [
+      [
+       3,
+       6
+      ]
+     ],
+     "bytes": 408,
+     "outcome": "same_failure",
+     "ms": 12.91260000289185
+    },
+    {
+     "number": 5,
+     "stage": "requests",
+     "steps": [
+      [
+       5,
+       6
+      ]
+     ],
+     "bytes": 262,
+     "outcome": "same_failure",
+     "ms": 7.805199995345902
+    },
+    {
+     "number": 6,
+     "stage": "requests",
+     "steps": [
+      [
+       6,
+       6
+      ]
+     ],
+     "bytes": 73,
+     "outcome": "passed",
+     "ms": 4.869600001256913
+    },
+    {
+     "number": 7,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       6
+      ]
+     ],
+     "bytes": 218,
+     "outcome": "same_failure",
+     "ms": 8.472000001347624
+    },
+    {
+     "number": 8,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       6
+      ]
+     ],
+     "bytes": 218,
+     "outcome": "same_failure",
+     "ms": 8.592099999077618
+    },
+    {
+     "number": 9,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       6
+      ]
+     ],
+     "bytes": 218,
+     "outcome": "same_failure",
+     "ms": 7.828399997379165
+    },
+    {
+     "number": 10,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       6
+      ]
+     ],
+     "bytes": 218,
+     "outcome": "same_failure",
+     "ms": 7.819400001608301
+    }
+   ],
+   "original_bytes": 627,
+   "reduced_bytes": 218
+  },
+  "broken": {
+   "outcome": "same_failure",
+   "responses": {
+    "first": {
+     "status": 200,
+     "body": {
+      "accepted": true
+     }
+    },
+    "audit": {
+     "status": 200,
+     "body": {
+      "violation": "duplicate_order",
+      "orders": [
+       "order-1"
+      ]
+     }
+    }
+   },
+   "diagnostics": [],
+   "consumed": 2,
+   "execution": "native",
+   "duration_ms": 7.6063999949838035,
+   "controlled_inputs": [],
+   "differences": [],
+   "used": {
+    "first": [
+     "d70ec72c7ce04f94af2edd04c1999acf",
+     "59a0fe0c02a44cad919980ddc23a5257"
+    ]
+   }
+  },
+  "fixed": {
+   "outcome": "passed",
+   "responses": {
+    "first": {
+     "status": 200,
+     "body": {
+      "accepted": true
+     }
+    },
+    "audit": {
+     "status": 200,
+     "body": {
+      "violation": null,
+      "orders": []
+     }
+    }
+   },
+   "diagnostics": [],
+   "consumed": 2,
+   "execution": "native",
+   "duration_ms": 7.900600001448765,
+   "controlled_inputs": [],
+   "differences": [
+    {
+     "action_id": "audit",
+     "recorded": {
+      "status": 200,
+      "body": {
+       "violation": "duplicate_order",
+       "orders": [
+        "order-1"
+       ]
+      }
+     },
+     "replayed": {
+      "status": 200,
+      "body": {
+       "violation": null,
+       "orders": []
+      }
+     }
+    }
+   ],
+   "used": {
+    "first": [
+     "d70ec72c7ce04f94af2edd04c1999acf",
+     "59a0fe0c02a44cad919980ddc23a5257"
+    ]
+   }
+  }
+ },
+ "inventory": {
+  "capsule": {
+   "schema_version": 1,
+   "id": "952f8bdb8a6a4348b8358040ea2df48f",
+   "project": "inventory-consistency",
+   "revision": "faulty-v1",
+   "fixture": "inventory-v1",
+   "actions": [
+    {
+     "id": "noise-0",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.32270000519929454,
+     "elapsed_ms": 4.556499996397179,
+     "exception": null
+    },
+    {
+     "id": "noise-1",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.14600000577047467,
+     "elapsed_ms": 7.123899995349348,
+     "exception": null
+    },
+    {
+     "id": "noise-2",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.14340000052470714,
+     "elapsed_ms": 9.425500000361353,
+     "exception": null
+    },
+    {
+     "id": "noise-3",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.14560000272467732,
+     "elapsed_ms": 11.740099995222408,
+     "exception": null
+    },
+    {
+     "id": "noise-4",
+     "request": {
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "status": "ok"
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.13300000136950985,
+     "elapsed_ms": 14.025699994817842,
+     "exception": null
+    },
+    {
+     "id": "first",
+     "request": {
+      "method": "POST",
+      "path": "/reserve",
+      "headers": {
+       "accept": "*/*",
+       "content-type": "application/json"
+      },
+      "body": {
+       "event_id": "first",
+       "quantity": 3
+      }
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "accepted": true
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.45140000293031335,
+     "elapsed_ms": 16.36039999721106,
+     "exception": null
+    },
+    {
+     "id": "duplicate",
+     "request": {
+      "method": "POST",
+      "path": "/reserve",
+      "headers": {
+       "accept": "*/*",
+       "content-type": "application/json"
+      },
+      "body": {
+       "event_id": "duplicate",
+       "quantity": 3
+      }
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "accepted": true
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.20600000425474718,
+     "elapsed_ms": 19.05399999668589,
+     "exception": null
+    },
+    {
+     "id": "audit",
+     "request": {
+      "method": "GET",
+      "path": "/audit",
+      "headers": {
+       "accept": "*/*"
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "body": {
+       "violation": "negative_stock",
+       "remaining": -1
+      }
+     },
+     "requires": [],
+     "trace_id": null,
+     "duration_ms": 0.3221000006305985,
+     "elapsed_ms": 21.475800000189338,
+     "exception": null
+    }
+   ],
+   "dependencies": [],
+   "predicate": {
+    "kind": "response",
+    "action_id": "audit",
+    "status": 200,
+    "field": "violation",
+    "equals": "negative_stock",
+    "healthy_equals": null
+   },
+   "complete": true,
+   "limitations": [],
+   "redaction_version": 1,
+   "controlled_values": [],
+   "controls_enabled": true,
+   "captured_at": "2026-12-30T18:14:28.383175+00:00",
+   "runtime": {
+    "python": "3.12.13",
+    "sdk": "0.2.0",
+    "fixture_adapter": "1"
+   },
+   "immutable_fields": [
+    "id",
+    "event_id",
+    "order_id"
+   ]
+  },
+  "reduction": {
+   "capsule": {
+    "schema_version": 1,
+    "id": "952f8bdb8a6a4348b8358040ea2df48f",
+    "project": "inventory-consistency",
+    "revision": "faulty-v1",
+    "fixture": "inventory-v1",
+    "actions": [
+     {
+      "id": "first",
+      "request": {
+       "method": "POST",
+       "path": "/reserve",
+       "headers": {
+        "accept": "*/*",
+        "content-type": "application/json"
+       },
+       "body": {
+        "event_id": "first",
+        "quantity": 3
+       }
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "accepted": true
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.45140000293031335,
+      "elapsed_ms": 16.36039999721106,
+      "exception": null
+     },
+     {
+      "id": "duplicate",
+      "request": {
+       "method": "POST",
+       "path": "/reserve",
+       "headers": {
+        "accept": "*/*",
+        "content-type": "application/json"
+       },
+       "body": {
+        "event_id": "duplicate",
+        "quantity": 3
+       }
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "accepted": true
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.20600000425474718,
+      "elapsed_ms": 19.05399999668589,
+      "exception": null
+     },
+     {
+      "id": "audit",
+      "request": {
+       "method": "GET",
+       "path": "/audit",
+       "headers": {
+        "accept": "*/*"
+       },
+       "body": null
+      },
+      "response": {
+       "status": 200,
+       "body": {
+        "violation": "negative_stock",
+        "remaining": -1
+       }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.3221000006305985,
+      "elapsed_ms": 21.475800000189338,
+      "exception": null
+     }
+    ],
+    "dependencies": [],
+    "predicate": {
+     "kind": "response",
+     "action_id": "audit",
+     "status": 200,
+     "field": "violation",
+     "equals": "negative_stock",
+     "healthy_equals": null
+    },
+    "complete": true,
+    "limitations": [],
+    "redaction_version": 1,
+    "controlled_values": [],
+    "controls_enabled": true,
+    "captured_at": "2026-12-30T18:14:28.383175+00:00",
+    "runtime": {
+     "python": "3.12.13",
+     "sdk": "0.2.0",
+     "fixture_adapter": "1"
+    },
+    "immutable_fields": [
+     "id",
+     "event_id",
+     "order_id"
+    ]
+   },
+   "attempts": 15,
+   "original_actions": 8,
+   "reduced_actions": 3,
+   "reason": "locally_reduced",
+   "checks": [
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "same_failure",
+    "passed",
+    "passed",
+    "same_failure",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "same_failure",
+    "same_failure",
+    "same_failure"
+   ],
+   "trail": [
+    {
+     "number": 1,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       7
+      ]
+     ],
+     "bytes": 718,
+     "outcome": "same_failure",
+     "ms": 21.566499999607913
+    },
+    {
+     "number": 2,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       7
+      ]
+     ],
+     "bytes": 718,
+     "outcome": "same_failure",
+     "ms": 22.536700002092402
+    },
+    {
+     "number": 3,
+     "stage": "baseline",
+     "steps": [
+      [
+       0,
+       7
+      ]
+     ],
+     "bytes": 718,
+     "outcome": "same_failure",
+     "ms": 21.646300003340002
+    },
+    {
+     "number": 4,
+     "stage": "requests",
+     "steps": [
+      [
+       4,
+       7
+      ]
+     ],
+     "bytes": 426,
+     "outcome": "same_failure",
+     "ms": 12.519199997768737
+    },
+    {
+     "number": 5,
+     "stage": "requests",
+     "steps": [
+      [
+       6,
+       7
+      ]
+     ],
+     "bytes": 215,
+     "outcome": "passed",
+     "ms": 7.712899998296052
+    },
+    {
+     "number": 6,
+     "stage": "requests",
+     "steps": [
+      [
+       4,
+       5
+      ],
+      [
+       7,
+       7
+      ]
+     ],
+     "bytes": 284,
+     "outcome": "passed",
+     "ms": 9.792299999389797
+    },
+    {
+     "number": 7,
+     "stage": "requests",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 353,
+     "outcome": "same_failure",
+     "ms": 9.572299997671507
+    },
+    {
+     "number": 8,
+     "stage": "requests",
+     "steps": [
+      [
+       5,
+       5
+      ],
+      [
+       7,
+       7
+      ]
+     ],
+     "bytes": 211,
+     "outcome": "passed",
+     "ms": 7.495900004869327
+    },
+    {
+     "number": 9,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 340,
+     "outcome": "passed",
+     "ms": 9.893599999486469
+    },
+    {
+     "number": 10,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 353,
+     "outcome": "passed",
+     "ms": 9.916400005749892
+    },
+    {
+     "number": 11,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 340,
+     "outcome": "passed",
+     "ms": 9.836299999733455
+    },
+    {
+     "number": 12,
+     "stage": "payload",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 353,
+     "outcome": "passed",
+     "ms": 10.074699996039271
+    },
+    {
+     "number": 13,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 353,
+     "outcome": "same_failure",
+     "ms": 9.921400000166614
+    },
+    {
+     "number": 14,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 353,
+     "outcome": "same_failure",
+     "ms": 9.763199996086769
+    },
+    {
+     "number": 15,
+     "stage": "final",
+     "steps": [
+      [
+       5,
+       7
+      ]
+     ],
+     "bytes": 353,
+     "outcome": "same_failure",
+     "ms": 9.729899997182656
+    }
+   ],
+   "original_bytes": 718,
+   "reduced_bytes": 353
+  },
+  "broken": {
+   "outcome": "same_failure",
+   "responses": {
+    "first": {
+     "status": 200,
+     "body": {
+      "accepted": true
+     }
+    },
+    "duplicate": {
+     "status": 200,
+     "body": {
+      "accepted": true
+     }
+    },
+    "audit": {
+     "status": 200,
+     "body": {
+      "violation": "negative_stock",
+      "remaining": -1
+     }
+    }
+   },
+   "diagnostics": [],
+   "consumed": 0,
+   "execution": "native",
+   "duration_ms": 12.297300003410783,
+   "controlled_inputs": [],
+   "differences": [],
+   "used": {}
+  },
+  "fixed": {
+   "outcome": "passed",
+   "responses": {
+    "first": {
+     "status": 200,
+     "body": {
+      "accepted": true
+     }
+    },
+    "duplicate": {
+     "status": 409,
+     "body": {
+      "error": "insufficient_stock"
+     }
+    },
+    "audit": {
+     "status": 200,
+     "body": {
+      "violation": null,
+      "remaining": 2
+     }
+    }
+   },
+   "diagnostics": [],
+   "consumed": 0,
+   "execution": "native",
+   "duration_ms": 12.31510000070557,
+   "controlled_inputs": [],
+   "differences": [
+    {
+     "action_id": "duplicate",
+     "recorded": {
+      "status": 200,
+      "body": {
+       "accepted": true
+      }
+     },
+     "replayed": {
+      "status": 409,
+      "body": {
+       "error": "insufficient_stock"
+      }
+     }
+    },
+    {
+     "action_id": "audit",
+     "recorded": {
+      "status": 200,
+      "body": {
+       "violation": "negative_stock",
+       "remaining": -1
+      }
+     },
+     "replayed": {
+      "status": 200,
+      "body": {
+       "violation": null,
+       "remaining": 2
+      }
+     }
+    }
+   ],
+   "used": {}
+  }
+ }
+}
