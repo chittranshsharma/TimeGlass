@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowDownToLine, CheckCircle2, Ellipsis, FolderOpen, LoaderCircle, Plus, Search } from 'lucide-react';
-import { api, fileUrl } from './api';
+import { api, demo, fileUrl } from './api';
 import { Compare } from './Compare';
 import { Evidence } from './Evidence';
 import { Hourglass } from './Hourglass';
@@ -39,7 +39,7 @@ function useProgress(job: Job | undefined, capsuleId: string) {
   const [reconnecting, setReconnecting] = useState(false);
   const jobId = job?.id ?? '';
   useEffect(() => {
-    if (!jobId) return;
+    if (!jobId || demo) return;
     const refresh = () => void client.invalidateQueries({ queryKey: ['jobs', capsuleId] });
     const stream = new EventSource(fileUrl(`/jobs/${jobId}/events`));
     stream.onopen = () => setReconnecting(false);
@@ -67,7 +67,7 @@ function Recordings({ current, onOpen, onRecord, onUpload, busy }: { current: st
   const list = useQuery({ queryKey: ['capsules', params.toString()], queryFn: () => api<CapsuleSummary[]>(`/capsules?${params}`) });
   const filtering = !!settled || Object.values(filters).some(Boolean);
   return <aside className="recordings" aria-label="Recordings">
-    <label className="search"><Search size={16} aria-hidden="true" /><input aria-label="Search recordings" placeholder="Search recordings" value={search} onChange={event => setSearch(event.target.value)} /></label>
+    {!demo && <><label className="search"><Search size={16} aria-hidden="true" /><input aria-label="Search recordings" placeholder="Search recordings" value={search} onChange={event => setSearch(event.target.value)} /></label>
     <details className="filters"><summary>Filter{Object.values(filters).some(Boolean) ? ' (on)' : ''}</summary>
       <label>App name<input value={filters.project} onChange={event => change('project', event.target.value)} /></label>
       <label>App version<input value={filters.revision} onChange={event => change('revision', event.target.value)} /></label>
@@ -75,7 +75,7 @@ function Recordings({ current, onOpen, onRecord, onUpload, busy }: { current: st
       <label>Checks<select value={filters.outcome} onChange={event => change('outcome', event.target.value)}><option value="">Any result</option><option value="same_failure">Bug happened again</option><option value="passed">A fix passed</option><option value="untried">Not tested yet</option></select></label>
       <label>Recorded after<input type="date" value={filters.recorded_after} onChange={event => change('recorded_after', event.target.value)} /></label>
       <button className="button" onClick={() => { setFilters(none); setSearch(''); setPage(0); }}>Clear filters</button>
-    </details>
+    </details></>}
     <ErrorMessage error={list.error} />
     <ul className="recording-list">{list.data?.map(item => <li key={item.id}><button className={item.id === current ? 'current' : ''} aria-current={item.id === current ? 'page' : undefined} onClick={() => onOpen(item.id)}>
       <strong>{exampleNames[item.fixture ?? ''] ?? item.project}</strong>
@@ -83,11 +83,11 @@ function Recordings({ current, onOpen, onRecord, onUpload, busy }: { current: st
     </button></li>)}</ul>
     {list.data?.length === 0 && filtering && <p className="muted small">No recordings match.</p>}
     {(page > 0 || list.data?.length === 100) && <div className="button-row"><button className="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button><button className="button" disabled={list.data?.length !== 100} onClick={() => setPage(page + 1)}>Older</button></div>}
-    <div className="recording-actions">
+    {demo ? <p className="muted small demo-note">Recording and opening files need the installed app.</p> : <div className="recording-actions">
       <Menu className="button" disabled={busy} trigger={<><Plus size={16} aria-hidden="true" />Record a sample</>}>{samples.map(sample => <button key={sample.defect} onClick={() => onRecord(sample.defect)}>{exampleNames[sample.fixture]}</button>)}</Menu>
       <button className="button" disabled={busy} onClick={() => file.current?.click()}><FolderOpen size={16} aria-hidden="true" />Open a file</button>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={onUpload} />
-    </div>
+    </div>}
   </aside>;
 }
 
@@ -131,28 +131,28 @@ function Investigation({ capsule, jobs, status, view, event, navigate, onError }
           <button disabled={busy || !capsule.complete} onClick={() => run.mutate({ kind: 'replays', fixed: true })}>Run the full recording with the fix</button>
           <button disabled={busy || !capsule.complete} onClick={() => run.mutate({ kind: 'minimizations' })}>{reduction ? 'Find the steps again' : 'Find the steps that matter'}</button>
           {reduction && <button disabled={busy} onClick={() => run.mutate({ kind: 'comparisons' })}>Check the fix</button>}
-          {reduction && <button disabled={save.isPending} onClick={() => save.mutate()}>Open the shorter recording</button>}
+          {reduction && !demo && <button disabled={save.isPending} onClick={() => save.mutate()}>Open the shorter recording</button>}
           <a href={fileUrl(`/capsules/${capsule.id}/export`)} download>Download a test of all steps</a>
           <a href={fileUrl(`/capsules/${capsule.id}/download`)} download>Save the recording (.json)</a>
         </Menu>
       </div>
     </header>
     <div className="story-line" role="status">
-      {running ? <><LoaderCircle size={18} className="spin" aria-hidden="true" /><p>{running.cancel_requested ? 'Stopping…' : `${jobNames[running.kind]}: ${running.state === 'queued' ? 'waiting for the worker' : checks ? `check ${checks}, ${left} steps left` : 'running'}`}{reconnecting && '. Reconnecting; the check is still saved'}</p><button className="button" onClick={() => cancel.mutate()} disabled={running.cancel_requested}>Cancel</button></>
+      {running ? <><LoaderCircle size={18} className="spin" aria-hidden="true" /><p>{running.cancel_requested ? 'Stopping…' : `${jobNames[running.kind]}: ${running.state === 'queued' ? 'waiting for the worker' : checks ? `check ${checks}, ${left} steps left` : 'running'}`}{reconnecting && '. Reconnecting; the check is still saved'}{demo && <span className="muted"> (took {demo.seconds(running)} s)</span>}</p>{demo ? <><button className="button" onClick={demo.faster}>Faster</button><button className="button" onClick={demo.skip}>Skip</button></> : <button className="button" onClick={() => cancel.mutate()} disabled={running.cancel_requested}>Cancel</button>}</>
         : <p>{storyLine(capsule, story)}</p>}
     </div>
     {capsule.limitations.length > 0 && <Notice>{capsule.limitations.join('. ')}</Notice>}
     {latest?.state === 'failed' && <Notice tone="danger">{jobNames[latest.kind]} could not finish: {friendlyError(latest.error)}</Notice>}
     {!reduction && !running && replay && replay.outcome !== 'same_failure' && <Notice>{outcomeLabels[replay.outcome]}.</Notice>}
     {story.limited && !running && <Notice action={<button className="button" disabled={busy} onClick={() => run.mutate({ kind: 'minimizations', budget: Math.min(1000, Math.max(100, reduction!.attempts * 2)) })}>Try a higher limit</button>}>Check limit reached. These steps do cause the bug, but a shorter example may exist.</Notice>}
-    <Hourglass capsule={capsule} story={story} selected={selected.id} technical={technical} onSelect={open} />
+    <Hourglass capsule={capsule} story={story} selected={selected.id} technical={technical} autoPlay={demo?.opening(capsule.id)} onSelect={open} />
     <div ref={details} className="details-area">
       <Tabs.Root value={tab} onValueChange={value => navigate({ capsule: capsule.id, view: value })}>
         <div className="tab-row"><Tabs.List aria-label="Details"><Tabs.Trigger value="timeline">Time map</Tabs.Trigger><Tabs.Trigger value="compare">Compare</Tabs.Trigger><Tabs.Trigger value="ai">AI explanation</Tabs.Trigger><Tabs.Trigger value="history">History</Tabs.Trigger></Tabs.List>
           <label className="developer-toggle"><input type="checkbox" checked={technical} onChange={change => { setTechnical(change.target.checked); try { localStorage.setItem('timeglass.developerView', String(change.target.checked)); } catch { /* Keep the choice for this session. */ } }} />Developer view</label></div>
         {technical && <div className="developer-options">
-          <label>Run checks<select value={execution} disabled={busy} onChange={change => setPlace(change.target.value)}><option value="native">On this computer</option><option value="docker" disabled={!status?.runner_ready}>In Docker{status?.runner_ready ? '' : ' (not available)'}</option></select></label>
-          <label>Most checks per search<input type="number" min={6} max={1000} defaultValue={budget} disabled={busy} onBlur={change => { const value = Math.min(1000, Math.max(6, Number(change.target.value) || 100)); change.target.value = String(value); setBudget(value); }} /></label>
+          {!demo && <><label>Run checks<select value={execution} disabled={busy} onChange={change => setPlace(change.target.value)}><option value="native">On this computer</option><option value="docker" disabled={!status?.runner_ready}>In Docker{status?.runner_ready ? '' : ' (not available)'}</option></select></label>
+          <label>Most checks per search<input type="number" min={6} max={1000} defaultValue={budget} disabled={busy} onBlur={change => { const value = Math.min(1000, Math.max(6, Number(change.target.value) || 100)); change.target.value = String(value); setBudget(value); }} /></label></>}
           <p className="muted small">{capsule.dependencies.length} saved service replies, {capsule.controlled_values.length || 'no'} controlled time or ID values. Recording {capsule.id.slice(0, 8)}, revision {capsule.revision}.</p>
         </div>}
         <Tabs.Content value="timeline"><TimeMap capsule={capsule} selected={selected.id} onSelect={id => navigate({ event: id })} /><Evidence key={selected.id} technical={technical} capsule={capsule} action={selected} replay={replay} /></Tabs.Content>
@@ -172,7 +172,7 @@ export function App() {
   const newest = useQuery({ queryKey: ['capsules', 'newest'], queryFn: () => api<CapsuleSummary[]>('/capsules?limit=1') });
   const capsuleId = navigation.capsule || newest.data?.[0]?.id || '';
   const capsule = useQuery({ queryKey: ['capsule', capsuleId], queryFn: () => api<Capsule>(`/capsules/${capsuleId}`), enabled: !!capsuleId });
-  const jobs = useQuery({ queryKey: ['jobs', capsuleId], queryFn: () => api<Job[]>(`/capsules/${capsuleId}/jobs`), enabled: !!capsuleId, refetchInterval: query => query.state.data?.some(active) ? 1000 : false });
+  const jobs = useQuery({ queryKey: ['jobs', capsuleId], queryFn: () => api<Job[]>(`/capsules/${capsuleId}/jobs`), enabled: !!capsuleId, refetchInterval: query => query.state.data?.some(active) ? demo ? 200 : 1000 : false });
   const opened = (value: { id: string }) => { setError(null); void client.invalidateQueries({ queryKey: ['capsules'] }); navigate({ capsule: value.id, event: '', section: '', view: '' }); };
   const record = useMutation({ mutationFn: (defect: string) => api<{ id: string }>(`/demo/capture?defect=${defect}`, {}), onSuccess: opened, onError: setError });
   const load = useMutation({ mutationFn: (data: unknown) => api<{ id: string }>('/capsules', data), onSuccess: opened, onError: setError });
@@ -190,11 +190,13 @@ export function App() {
     <header className="topbar">
       <a className="brand" href="#section=investigations"><svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><path d="M2 2h18M2 22h18M4 2c0 6 5 7 5 10s-5 4-5 10M18 2c0 6-5 7-5 10s5 4 5 10" /></svg>timeglass</a>
       <nav aria-label="Main">{link('investigations', 'Recordings')}{link('setup', 'How it works')}{link('settings', 'Settings')}</nav>
-      <p className="where">{status.isError ? 'Not connected' : !status.data ? 'Connecting' : status.data.database_kind === 'sqlite' ? 'Saved on this computer' : 'Saved in PostgreSQL'}</p>
+      <p className="where">{demo ? 'Recorded demo' : status.isError ? 'Not connected' : !status.data ? 'Connecting' : status.data.database_kind === 'sqlite' ? 'Saved on this computer' : 'Saved in PostgreSQL'}</p>
     </header>
+    {demo && <aside className="demo-banner" aria-label="About this demo"><p><strong>Recorded run. Nothing is executing here.</strong> <a href={demo.HOME}>Install Timeglass</a> to run it yourself.</p><p className="muted small">Recorded {date(demo.recorded.recorded_at)} with version {demo.recorded.version}</p>
+      {capsuleId && section === 'investigations' && <button className="button" onClick={() => { demo!.restart(capsuleId); void client.invalidateQueries(); }}>Start from the beginning</button>}</aside>}
     <main id="main" tabIndex={-1}>
       {!!failure && <div className="banner"><ErrorMessage error={failure} onDismiss={error ? () => setError(null) : undefined} /></div>}
-      {section === 'settings' ? <SettingsView status={status.data} /> : section === 'setup' ? <SetupView /> : newest.data && !capsuleId ? <Samples busy={record.isPending ? record.variables : null} onRecord={defect => record.mutate(defect)} /> : <div className="layout">
+      {section === 'settings' ? demo ? <section className="page"><h1>Settings</h1><p className="muted">This demo has no settings, storage or AI connections. They are part of the installed app.</p></section> : <SettingsView status={status.data} /> : section === 'setup' ? <SetupView /> : newest.data && !capsuleId ? <Samples busy={record.isPending ? record.variables : null} onRecord={defect => record.mutate(defect)} /> : <div className="layout">
         <Recordings current={capsuleId} busy={record.isPending || load.isPending} onOpen={id => navigate({ capsule: id, event: '', view: '' })} onRecord={defect => record.mutate(defect)} onUpload={event => void upload(event)} />
         <div className="investigation"><ErrorMessage error={capsule.error || jobs.error || newest.error} />
           {capsule.data && jobs.data ? <Investigation key={capsuleId} capsule={capsule.data} jobs={jobs.data} status={status.data} view={navigation.view} event={navigation.event} navigate={navigate} onError={setError} />

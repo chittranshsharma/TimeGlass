@@ -10,6 +10,7 @@ __pycache__/
 node_modules/
 dist/
 src/timeglass/web/
+dist-demo/
 playwright-report/
 test-results/
 .tools/

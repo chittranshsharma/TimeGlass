@@ -38,6 +38,7 @@ jobs:
       - run: pnpm build
 
       - run: pnpm --filter @timeglass/web test
+      - run: pnpm --filter @timeglass/web build:demo
   instant-start:
     strategy:
       fail-fast: false

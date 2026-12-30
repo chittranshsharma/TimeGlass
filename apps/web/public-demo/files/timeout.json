@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "id": "63a98f33948e4260904bec85854c3375",
+  "project": "payment-retry",
+  "revision": "faulty-v1",
+  "fixture": "timeout-v1",
+  "actions": [
+    {
+      "id": "noise-0",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.39990000368561596,
+      "elapsed_ms": 5.276799995044712,
+      "exception": null
+    },
+    {
+      "id": "noise-1",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.14260000170907006,
+      "elapsed_ms": 8.138799996231683,
+      "exception": null
+    },
+    {
+      "id": "noise-2",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.15020000137155876,
+      "elapsed_ms": 10.617399995680898,
+      "exception": null
+    },
+    {
+      "id": "noise-3",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.14090000331634656,
+      "elapsed_ms": 13.095899994368665,
+      "exception": null
+    },
+    {
+      "id": "noise-4",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.1399000029778108,
+      "elapsed_ms": 15.56709999567829,
+      "exception": null
+    },
+    {
+      "id": "first",
+      "request": {
+        "method": "POST",
+        "path": "/charge",
+        "headers": {
+          "accept": "*/*",
+          "content-type": "application/json"
+        },
+        "body": {
+          "event_id": "evt-1",
+          "metadata": {
+            "campaign": "demo",
+            "debug": true
+          },
+          "order_id": "order-1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "accepted": true
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 1.0672999997041188,
+      "elapsed_ms": 18.0806999997003,
+      "exception": null
+    },
+    {
+      "id": "audit",
+      "request": {
+        "method": "GET",
+        "path": "/audit",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "orders": [
+            "order-1"
+          ],
+          "violation": "duplicate_order"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.37940000038361177,
+      "elapsed_ms": 21.515199994610157,
+      "exception": null
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "d05a92bc48a741d7bfa0f2ed1e3ab574",
+      "scope": "first",
+      "method": "POST",
+      "url": "https://payment.invalid/verify",
+      "body": {
+        "event_id": "evt-1"
+      },
+      "response": null,
+      "error": "timeout"
+    },
+    {
+      "id": "dba2b740190e43c6bf0c3e61e2dcb396",
+      "scope": "first",
+      "method": "POST",
+      "url": "https://payment.invalid/verify",
+      "body": {
+        "event_id": "evt-1"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "verified": true
+        }
+      },
+      "error": null
+    }
+  ],
+  "predicate": {
+    "kind": "response",
+    "action_id": "audit",
+    "status": 200,
+    "field": "violation",
+    "equals": "duplicate_order",
+    "healthy_equals": null
+  },
+  "complete": true,
+  "limitations": [],
+  "redaction_version": 1,
+  "controlled_values": [],
+  "controls_enabled": true,
+  "captured_at": "2026-12-30T18:28:20.663351+00:00",
+  "runtime": {
+    "fixture_adapter": "1",
+    "python": "3.12.13",
+    "sdk": "0.2.0"
+  },
+  "immutable_fields": [
+    "id",
+    "event_id",
+    "order_id"
+  ]
+}

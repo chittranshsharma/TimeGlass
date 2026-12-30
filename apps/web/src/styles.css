@@ -258,6 +258,12 @@ h3 { font-size: 15px; font-weight: 600; }
 .settings-list dd { text-align: right; }
 .getting-started { margin-top: 28px; border-left: 2px solid var(--sand); }
 .getting-started li { padding: 0 0 20px 24px; }
+/* Demo build only */
+.demo-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 28px; background: var(--raised); }
+.demo-banner a { text-decoration: underline; text-underline-offset: 3px; }
+.demo-banner .button { margin-left: auto; }
+.demo-note { padding: 8px 12px; }
+.getting-started h2 { margin-bottom: 2px; }
 .getting-started p { color: var(--muted); }
 .page .details > * + * { margin-top: 12px; }
 .welcome h1 { font-size: 38px; margin-bottom: 12px; }
@@ -279,6 +285,8 @@ h3 { font-size: 15px; font-weight: 600; }
   .topbar nav { order: 3; flex-basis: 100%; margin-left: -12px; }
   .layout { padding: 12px 16px 48px; }
   .banner { padding: 0 16px; }
+  .demo-banner { padding: 10px 16px; }
+  .demo-banner .button { margin-left: 0; }
   .investigation-header h1 { font-size: 24px; }
   .investigation-header .button-row, .investigation-header .button.primary { flex: 1 1 auto; }
   .story-line { font-size: 16px; }

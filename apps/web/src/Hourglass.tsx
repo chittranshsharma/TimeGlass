@@ -182,7 +182,7 @@ export function Hourglass({ capsule, story, selected, technical, autoPlay = fals
             const removed = staying === 0;
             const trial = !next && !!tried && !block.indexes.some(value => tried.has(value));
             const state = removed ? 'removed' : trial ? 'trial' : matters && (kept || index > 0) ? 'kept' : '';
-            return <StepBlock key={block.indexes[0]} capsule={capsule} block={block} staying={staying} state={state} falling={removed && index === placed.length - 2} selected={selected} technical={technical} onSelect={onSelect} />;
+            return <StepBlock key={block.indexes[0]} capsule={capsule} block={block} staying={staying} state={state} falling={removed && next === lastRow && check?.number === next.row.check} selected={selected} technical={technical} onSelect={onSelect} />;
           })}
         </ol>;
       })}
@@ -219,7 +219,7 @@ function StepBlock({ capsule, block, staying, state, falling, selected, technica
   const text = count === 1 ? name : staying > 0 && staying < count ? `${staying} of ${count} kept` : same ? `${name} × ${count}` : `${count} steps`;
   const isSelected = block.indexes.some(index => capsule.actions[index].id === selected);
   const className = `step ${state} ${block.failing ? 'failing' : ''} ${isSelected ? 'selected' : ''}`;
-  const face = <><span className="step-number">{number}{block.failing && <AlertTriangle size={13} aria-hidden="true" />}</span><span className="step-name">{text}</span></>;
+  const face = <><span className="step-number">{number.replace(' to ', '–')}{block.failing && <AlertTriangle size={13} aria-hidden="true" />}</span><span className="step-name">{text}</span></>;
   const meaning = `${state === 'removed' ? ', removed' : state === 'trial' ? ', left out in this check' : state === 'kept' ? ', kept' : ''}${block.failing ? ', the problem appears here' : ''}`;
   return <li className="step-slot" style={{ left: block.x, width: block.width }}>
     {falling && <span className={`falling ${block.failing ? 'failing' : ''}`} aria-hidden="true">{face}</span>}

@@ -62,7 +62,7 @@ test('repeated neighbours merge before anything else is bundled', () => {
 test('each check is explained from what was actually tried', () => {
   assert.equal(explainCheck(reduction, 8, 0), 'All 8 steps cause the bug again.');
   assert.equal(explainCheck(reduction, 8, 3), 'Without steps 1 to 4, the bug still happens. They are removed.');
-  assert.equal(explainCheck(reduction, 8, 4), 'Without steps 5 and 6, the bug disappears. They stay.');
+  assert.equal(explainCheck(reduction, 8, 4), 'Without steps 5 and 6, the bug disappears. They stay for now.');
   assert.equal(explainCheck(reduction, 8, 5), 'Without step 7, the bug disappears. It stays.');
   assert.match(explainCheck(reduction, 8, 8), /^Sending less information \(818 → \d+ B\)|^Sending less information/);
   assert.equal(explainCheck(reduction, 8, 12), 'The 3 remaining steps cause the bug again.');

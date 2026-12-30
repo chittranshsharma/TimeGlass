@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, formatBytes } from './api';
+import { api, demo, formatBytes } from './api';
 import { date, exampleDescriptions, exampleNames, friendlyError, jobNames, outcomeLabels, samples } from './language';
 import { proves } from './story';
 import { active, type AIResult, type Capsule, type Comparison, type Job, type Reduction, type ReplayResult, type SystemStatus } from './types';
@@ -24,6 +24,7 @@ export function AIView({ capsule, jobs, onQueued, onReference, onError }: { caps
   const explanation = useMutation({ mutationFn: () => api(`/capsules/${capsule.id}/explanation-jobs`, { provider, model: selectedModel }), onSuccess: onQueued, onError });
   const report = jobs.find(job => job.kind === 'explain' && job.state === 'succeeded')?.result as AIResult | undefined;
   const choose = (value: string) => { setProvider(value); setModel(''); try { localStorage.setItem('timeglass.provider', value); } catch { /* The choice still applies to this session. */ } };
+  if (demo) return <div className="empty"><h2>AI is part of the installed app</h2><p>It is optional. This demo makes no AI requests and shows only recorded checks.</p></div>;
   return <section className="ai-view">
     <h2>Ask AI to describe the evidence</h2>
     <p className="muted">Optional. AI can summarise what was saved and suggest what to check next. Its explanations are suggestions, not confirmed causes.</p>
@@ -121,7 +122,7 @@ export function SetupView() {
       <pre className="code-block"><code>{snippet}</code></pre><h3>Upload a recording</h3>
       <Code value={{ start: 'POST /api/v1/captures', events: 'POST /api/v1/captures/{id}/events', finalize: 'POST /api/v1/captures/{id}/complete' }} />
       <p className="muted">Only sequential JSON requests and configured time or UUID hooks are recorded. Missing data stays visible.</p>
-      <a className="button" href="/docs" target="_blank" rel="noreferrer">Open the API reference</a>
+      {!demo && <a className="button" href="/docs" target="_blank" rel="noreferrer">Open the API reference</a>}
     </details>
   </section>;
 }

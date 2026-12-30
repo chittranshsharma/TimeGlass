@@ -129,7 +129,7 @@ export function explainCheck(source: { trail?: Check[] }, total: number, positio
     const kept = new Set(steps);
     const removed = before.filter(index => !kept.has(index));
     const one = removed.length === 1;
-    return `Without ${nameSteps(removed)}, ${happened ? 'the bug still happens' : instead}. ${one ? 'It' : 'They'} ${happened ? one ? 'is removed' : 'are removed' : one ? 'stays' : 'stay'}.`;
+    return `Without ${nameSteps(removed)}, ${happened ? 'the bug still happens' : instead}. ${one ? 'It' : 'They'} ${happened ? one ? 'is removed' : 'are removed' : one ? 'stays' : 'stay for now'}.`;
   }
   if (check.stage === 'payload') return `Sending less information (${earlier?.bytes ?? check.bytes} to ${check.bytes} B), ${happened ? 'the bug still happens. The smaller version is used' : `${instead}. The information stays`}.`;
   const subject = check.stage === 'final' ? `The ${steps.length} remaining steps` : `All ${steps.length} steps`;

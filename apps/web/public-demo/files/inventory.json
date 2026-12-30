@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "id": "d595254ce5484888b4889676a90f5eb7",
+  "project": "inventory-consistency",
+  "revision": "faulty-v1",
+  "fixture": "inventory-v1",
+  "actions": [
+    {
+      "id": "noise-0",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.34380000579403713,
+      "elapsed_ms": 4.758099996251985,
+      "exception": null
+    },
+    {
+      "id": "noise-1",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.3587000028346665,
+      "elapsed_ms": 7.463399997504894,
+      "exception": null
+    },
+    {
+      "id": "noise-2",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.13730000500800088,
+      "elapsed_ms": 10.086199996294454,
+      "exception": null
+    },
+    {
+      "id": "noise-3",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.14599999849451706,
+      "elapsed_ms": 12.501099998189602,
+      "exception": null
+    },
+    {
+      "id": "noise-4",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.1410000040777959,
+      "elapsed_ms": 14.963299996452406,
+      "exception": null
+    },
+    {
+      "id": "first",
+      "request": {
+        "method": "POST",
+        "path": "/reserve",
+        "headers": {
+          "accept": "*/*",
+          "content-type": "application/json"
+        },
+        "body": {
+          "event_id": "first",
+          "quantity": 3
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "accepted": true
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.42129999928874895,
+      "elapsed_ms": 17.38679999834858,
+      "exception": null
+    },
+    {
+      "id": "duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/reserve",
+        "headers": {
+          "accept": "*/*",
+          "content-type": "application/json"
+        },
+        "body": {
+          "event_id": "duplicate",
+          "quantity": 3
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "accepted": true
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.2021000036620535,
+      "elapsed_ms": 20.170999996480532,
+      "exception": null
+    },
+    {
+      "id": "audit",
+      "request": {
+        "method": "GET",
+        "path": "/audit",
+        "headers": {
+          "accept": "*/*"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "remaining": -1,
+          "violation": "negative_stock"
+        }
+      },
+      "requires": [],
+      "trace_id": null,
+      "duration_ms": 0.32720000308472663,
+      "elapsed_ms": 22.667899997031782,
+      "exception": null
+    }
+  ],
+  "dependencies": [],
+  "predicate": {
+    "kind": "response",
+    "action_id": "audit",
+    "status": 200,
+    "field": "violation",
+    "equals": "negative_stock",
+    "healthy_equals": null
+  },
+  "complete": true,
+  "limitations": [],
+  "redaction_version": 1,
+  "controlled_values": [],
+  "controls_enabled": true,
+  "captured_at": "2026-12-30T18:28:58.667101+00:00",
+  "runtime": {
+    "fixture_adapter": "1",
+    "python": "3.12.13",
+    "sdk": "0.2.0"
+  },
+  "immutable_fields": [
+    "id",
+    "event_id",
+    "order_id"
+  ]
+}

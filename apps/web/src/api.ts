@@ -1,5 +1,8 @@
-export const fileUrl = (path: string) => `/api/v1${path}`;
+/** Only the static demo build contains this module. It answers from recorded files. */
+export const demo = import.meta.env.MODE === 'demo' ? await import('./demo') : null;
+export const fileUrl = (path: string) => demo ? demo.file(path) : `/api/v1${path}`;
 export async function api<T>(path: string, data?: unknown): Promise<T> {
+  if (demo) return demo.answer(path, data) as Promise<T>;
   const response = await fetch(`/api/v1${path}`, data === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   if (!response.ok) {
     const body = await response.json().catch(() => ({ detail: 'The server did not return a valid response.' }));
