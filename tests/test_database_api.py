@@ -5,34 +5,17 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, update
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from timeglass.api import create_app
-from timeglass.database import CapsuleRecord, Job, LeaseLost, Repository, now
+from timeglass.database import Job, LeaseLost, Repository, now
 from timeglass.demo import capture_demo
 from timeglass.minimize import minimize
 from timeglass.models import Predicate
 from timeglass.replay import replay
 from timeglass.storage import ArtifactStore
 from timeglass.worker import run_one
-
-pytestmark = pytest.mark.postgres
-
-
-@pytest.fixture
-def repo():  # type: ignore[no-untyped-def]
-    url = os.environ.get("TIMEGLASS_TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("set TIMEGLASS_TEST_DATABASE_URL to a migrated disposable PostgreSQL database")
-    if not url.rsplit("/", 1)[-1].endswith("_test"):
-        pytest.fail("integration tests require a database name ending in _test")
-    repository = Repository(url)
-    with Session(repository.engine) as session, session.begin():
-        session.execute(delete(Job))
-        session.execute(delete(CapsuleRecord))
-    yield repository
-    repository.engine.dispose()
 
 
 async def seed(repo: Repository, store: ArtifactStore) -> str:
@@ -41,7 +24,7 @@ async def seed(repo: Repository, store: ArtifactStore) -> str:
     return capsule.id
 
 
-async def test_real_postgres_worker_replay_and_minimize(repo: Repository, tmp_path: Path) -> None:
+async def test_worker_replay_and_minimize(repo: Repository, tmp_path: Path) -> None:
     store = ArtifactStore(tmp_path)
     capsule_id = await seed(repo, store)
     job_id = repo.enqueue(capsule_id, "replay", {})
@@ -54,7 +37,8 @@ async def test_real_postgres_worker_replay_and_minimize(repo: Repository, tmp_pa
     assert not await run_one(repo, store)
 
 
-async def test_real_postgres_fixture_is_reset_for_each_replay(repo: Repository) -> None:
+@pytest.mark.postgres
+async def test_real_postgres_fixture_is_reset_for_each_replay(postgres_repo: Repository) -> None:
     capsule = await capture_demo()
     url = os.environ["TIMEGLASS_TEST_DATABASE_URL"]
 
@@ -68,7 +52,7 @@ async def test_real_postgres_fixture_is_reset_for_each_replay(repo: Repository) 
     assert (await replay(reduced.capsule, fixed=True, fixture_database_url=url)).outcome == "passed"
     from sqlalchemy import text
 
-    with repo.engine.connect() as connection:
+    with postgres_repo.engine.connect() as connection:
         assert (
             connection.scalar(
                 text("SELECT count(*) FROM information_schema.schemata WHERE schema_name LIKE 'tg_run_%'")
@@ -77,7 +61,8 @@ async def test_real_postgres_fixture_is_reset_for_each_replay(repo: Repository) 
         )
 
 
-async def test_named_state_assertion_reads_fresh_postgres_fixture(repo: Repository) -> None:
+@pytest.mark.postgres
+async def test_named_state_assertion_reads_fresh_postgres_fixture(postgres_repo: Repository) -> None:
     capsule = await capture_demo()
     capsule.predicate = Predicate(
         kind="fixture", action_id="audit", status=200,

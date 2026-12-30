@@ -1,4 +1,4 @@
-"""Load local environment settings without logging credentials."""
+"""Local settings and data locations, shared by every command."""
 
 import os
 from pathlib import Path
@@ -6,6 +6,22 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
+def home_dir() -> Path:
+    return Path(os.environ.get("TIMEGLASS_HOME") or Path.home() / ".timeglass").resolve()
+
+
 def load_local_env() -> None:
-    path = Path(os.environ.get("TIMEGLASS_ENV_FILE", ".env"))
-    load_dotenv(path, override=False)
+    """Load credentials without logging them. The current folder wins over the home folder."""
+    if configured := os.environ.get("TIMEGLASS_ENV_FILE"):
+        load_dotenv(Path(configured), override=False)
+        return
+    load_dotenv(Path(".env"), override=False)
+    load_dotenv(home_dir() / ".env", override=False)
+
+
+def database_url() -> str:
+    return os.environ.get("TIMEGLASS_DATABASE_URL") or f"sqlite:///{(home_dir() / 'timeglass.db').as_posix()}"
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("TIMEGLASS_DATA_DIR") or home_dir() / "artifacts")

@@ -13,7 +13,6 @@ RUN pip install --no-cache-dir uv==0.13.3
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 COPY alembic.ini ./
-COPY migrations ./migrations
 RUN uv sync --frozen --no-dev
 RUN useradd --uid 1000 --create-home timeglass && mkdir -p /data/artifacts && chown -R timeglass:timeglass /data
 USER timeglass

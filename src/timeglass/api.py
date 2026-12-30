@@ -18,14 +18,14 @@ from pydantic import Field, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from timeglass.ai import AISettings, AIUnavailable, Explainer
-from timeglass.database import Repository
+from timeglass.database import Repository, open_repository
 from timeglass.demo import capture_demo
 from timeglass.execution import docker_path, docker_ready
 from timeglass.export import export_pytest
 from timeglass.models import Action, Capsule, Contract, ControlledValue, Dependency, Predicate, digest
 from timeglass.policy import CapturePolicy
 from timeglass.sdk import ASGIApp, ASGIMessage, Receive, Send
-from timeglass.settings import load_local_env
+from timeglass.settings import data_dir, load_local_env
 from timeglass.storage import MAX_CAPSULE_BYTES, ArtifactStore
 
 
@@ -109,14 +109,8 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
     load_local_env()
     application = FastAPI(title="Timeglass", version="0.1.0")
     application.add_middleware(LocalBoundary)
-    artifact_store = store or ArtifactStore(
-        Path(os.environ.get("TIMEGLASS_DATA_DIR", ".timeglass/artifacts"))
-    )
-    database = repo or Repository(
-        os.environ.get(
-            "TIMEGLASS_DATABASE_URL", "postgresql+psycopg://timeglass:timeglass@127.0.0.1:5432/timeglass"
-        )
-    )
+    artifact_store = store or ArtifactStore(data_dir())
+    database = repo or open_repository()
 
     @application.exception_handler(KeyError)
     async def missing_handler(request: Any, exc: KeyError) -> JSONResponse:

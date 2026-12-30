@@ -1,17 +1,54 @@
-"""PostgreSQL metadata and leased job ownership. No hosted service required."""
+"""Metadata and leased job ownership in SQLite (default) or PostgreSQL. No hosted service required."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, create_engine, or_, select, text, update
-from sqlalchemy.engine import Engine
+from alembic import command
+from alembic.config import Config
+from alembic.util.exc import CommandError
+from filelock import FileLock
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    Dialect,
+    ForeignKey,
+    Integer,
+    String,
+    TypeDecorator,
+    create_engine,
+    event,
+    or_,
+    select,
+    text,
+    update,
+)
+from sqlalchemy.engine import Connection, Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from timeglass.models import Capsule, canonical, digest, identifier
+from timeglass.settings import database_url
+
+SCHEMA_REVISION = "0003"
+NEWER_DATABASE = "this database was created by a newer Timeglass; upgrade Timeglass to open it"
 
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """SQLite drops time zones, so every value is stored and returned as UTC."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+    process_result_value = process_bind_param
 
 
 class Base(DeclarativeBase):
@@ -25,7 +62,7 @@ class CapsuleRecord(Base):
     project: Mapped[str] = mapped_column(String(120), index=True)
     revision: Mapped[str] = mapped_column(String(200))
     action_count: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
     fixture: Mapped[str | None] = mapped_column(String(80), nullable=True)
     complete: Mapped[bool | None] = mapped_column(nullable=True)
     failure_signature: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
@@ -42,11 +79,11 @@ class Job(Base):
     error: Mapped[str | None] = mapped_column(String(500), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     lease_token: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     cancel_requested: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
     checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class JobEvent(Base):
@@ -54,7 +91,7 @@ class JobEvent(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
     data: Mapped[dict[str, Any]] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
 
 
 class AIReport(Base):
@@ -64,7 +101,7 @@ class AIReport(Base):
     provider: Mapped[str] = mapped_column(String(20))
     model: Mapped[str] = mapped_column(String(200))
     report: Mapped[dict[str, Any]] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
 
 
 class CaptureSession(Base):
@@ -76,24 +113,79 @@ class CaptureSession(Base):
     policy: Mapped[dict[str, Any]] = mapped_column(JSON)
     data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     closed: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
 
 
 class LeaseLost(Exception):
     pass
 
 
+def sqlite_path(url: str) -> Path | None:
+    return Path(url.removeprefix("sqlite:///")) if url.startswith("sqlite:///") else None
+
+
+def make_engine(url: str) -> Engine:
+    if url.startswith("postgresql+psycopg://"):
+        return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
+    path = sqlite_path(url)
+    if path is None or path.name in {"", ":memory:"}:
+        raise ValueError("TIMEGLASS_DATABASE_URL must use postgresql+psycopg:// or sqlite:///path/to/file.db")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    engine = create_engine(make_url(url), connect_args={"timeout": 30})
+
+    @event.listens_for(engine, "connect")
+    def configure(connection: Any, record: Any) -> None:
+        connection.isolation_level = None  # SQLAlchemy, not the driver, opens transactions below.
+        connection.execute("PRAGMA foreign_keys = ON")
+
+    # ponytail: every transaction, reads included, takes SQLite's single write lock. That makes
+    # claims and lease checks safe for one local worker; use PostgreSQL for more throughput.
+    @event.listens_for(engine, "begin")
+    def begin(connection: Connection) -> None:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+    return engine
+
+
+def migrate(url: str) -> None:
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).parent / "migrations").replace("%", "%%"))
+    config.attributes["url"] = url
+    try:
+        command.upgrade(config, "head")
+    except CommandError as exc:
+        raise ValueError(NEWER_DATABASE) from exc
+
+
+def open_repository(url: str | None = None) -> "Repository":
+    """Open the configured database. SQLite files are migrated here; PostgreSQL never is."""
+    url = url or database_url()
+    path = sqlite_path(url)
+    repository = Repository(url)
+    if path is not None:
+        with FileLock(f"{path}.migrate.lock", timeout=30):
+            raw = repository.engine.raw_connection()
+            try:
+                raw.cursor().execute("PRAGMA journal_mode = WAL")
+            finally:
+                raw.close()
+            migrate(url)
+    return repository
+
+
 class Repository:
     def __init__(self, url: str) -> None:
-        if not url.startswith("postgresql+psycopg://"):
-            raise ValueError("TIMEGLASS_DATABASE_URL must use postgresql+psycopg://")
-        self.engine: Engine = create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
+        self.engine: Engine = make_engine(url)
+        self.dialect = self.engine.dialect.name
 
     def healthy(self) -> bool:
         with self.engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-            if connection.scalar(text("SELECT version_num FROM alembic_version")) != "0003":
-                raise ValueError("database migration revision is not supported")
+            revision = str(connection.scalar(text("SELECT version_num FROM alembic_version")))
+            if revision > SCHEMA_REVISION:
+                raise ValueError(NEWER_DATABASE)
+            if revision != SCHEMA_REVISION:
+                raise ValueError("database migration revision is not supported; run alembic upgrade head")
         return True
 
     def save_capsule(self, capsule: Capsule, checksum: str) -> None:
@@ -216,6 +308,15 @@ class Repository:
                 "lease_token": job.lease_token,
                 "checkpoint": job.checkpoint,
             }
+
+    def release_running(self) -> None:
+        """Make interrupted jobs claimable now. Only safe while holding the single SQLite worker lock."""
+        if self.dialect != "sqlite":
+            return
+        with Session(self.engine) as session, session.begin():
+            session.execute(
+                update(Job).where(Job.state == "running").values(lease_until=now() - timedelta(seconds=1))
+            )
 
     def heartbeat(self, job_id: str, token: str) -> bool:
         with Session(self.engine) as session, session.begin():
@@ -345,7 +446,10 @@ class Repository:
     def save_report(
         self, cache_key: str, capsule_id: str, provider: str, model: str, report: dict[str, Any]
     ) -> None:
-        from sqlalchemy.dialects.postgresql import insert
+        if self.dialect == "sqlite":
+            from sqlalchemy.dialects.sqlite import insert
+        else:
+            from sqlalchemy.dialects.postgresql import insert  # type: ignore[assignment]
 
         with self.engine.begin() as connection:
             connection.execute(

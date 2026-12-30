@@ -12,14 +12,15 @@ import typer
 from rich import print
 
 from timeglass.ai import AISettings, Explainer
-from timeglass.database import Repository
+from timeglass.database import open_repository, sqlite_path
 from timeglass.demo import capture_demo
 from timeglass.execution import docker_path, docker_ready
 from timeglass.export import export_pytest
 from timeglass.minimize import minimize
 from timeglass.models import Capsule
+from timeglass.projects import registry_path
 from timeglass.replay import replay
-from timeglass.settings import load_local_env
+from timeglass.settings import data_dir, database_url, home_dir, load_local_env
 from timeglass.storage import ArtifactStore, load_capsule
 from timeglass.worker import run_forever, run_one
 
@@ -43,16 +44,20 @@ def doctor() -> None:
             "docker_engine_ready": asyncio.run(docker_ready()),
             "ollama_on_path": shutil.which("ollama") is not None,
             "groq_key_configured": bool(os.environ.get("GROQ_API_KEY")),
-            "database_configured": bool(os.environ.get("TIMEGLASS_DATABASE_URL")),
+            "database": "sqlite" if database_url().startswith("sqlite") else "postgresql",
+            # Never print a PostgreSQL URL: it may contain a password.
+            "database_file": str(sqlite_path(database_url()) or "not a file"),
+            "artifacts": str(data_dir().resolve()),
+            "trusted_projects": str(registry_path()),
+            "env_files": [str(path) for path in (Path(".env").resolve(), home_dir() / ".env") if path.is_file()],
             "ai_required": False,
         }
     )
-    if url := os.environ.get("TIMEGLASS_DATABASE_URL"):
-        try:
-            print({"database_healthy": Repository(url).healthy()})
-        except Exception as exc:
-            print({"database_healthy": False, "error_type": type(exc).__name__})
-            raise typer.Exit(1) from None
+    try:
+        print({"database_healthy": open_repository().healthy()})
+    except Exception as exc:
+        print({"database_healthy": False, "error_type": type(exc).__name__})
+        raise typer.Exit(1) from None
 
 
 @app.command("trust-project")
@@ -65,7 +70,7 @@ def trust_project(
     """Explicitly trust a local fixture factory. Never called by capsule import."""
     from filelock import FileLock
 
-    from timeglass.projects import TrustedProject, registry_path
+    from timeglass.projects import TrustedProject
 
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", fixture):
         raise typer.BadParameter("invalid fixture identifier")
@@ -171,8 +176,8 @@ def serve(port: int = 8765) -> None:
 @app.command("index-recordings")
 def index_recordings() -> None:
     """Populate new search metadata from integrity-checked existing recordings."""
-    repo = Repository(os.environ["TIMEGLASS_DATABASE_URL"])
-    store = ArtifactStore(Path(os.environ.get("TIMEGLASS_DATA_DIR", ".timeglass/artifacts")))
+    repo = open_repository()
+    store = ArtifactStore(data_dir())
     count = 0
     while records := repo.capsules(limit=50, offset=count):
         for record in records:
@@ -183,11 +188,8 @@ def index_recordings() -> None:
 
 @app.command("worker")
 def worker(once: bool = False) -> None:
-    url = os.environ.get("TIMEGLASS_DATABASE_URL")
-    if not url:
-        raise typer.BadParameter("set TIMEGLASS_DATABASE_URL first")
-    repo = Repository(url)
-    store = ArtifactStore(Path(os.environ.get("TIMEGLASS_DATA_DIR", ".timeglass/artifacts")))
+    repo = open_repository()
+    store = ArtifactStore(data_dir())
     asyncio.run(run_one(repo, store) if once else run_forever(repo, store))
 
 

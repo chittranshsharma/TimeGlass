@@ -136,7 +136,7 @@ Docker replay uses no network, read-only filesystem, non-root image, CPU/memory/
 ## Verify and benchmark
 
 ```powershell
-uv run ruff check src tests migrations scripts
+uv run ruff check src tests scripts
 uv run mypy src
 pnpm typecheck
 pnpm build

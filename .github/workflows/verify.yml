@@ -23,7 +23,7 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --python 3.12 --frozen
       - run: uv run alembic upgrade head
-      - run: uv run ruff check src tests migrations scripts benchmarks
+      - run: uv run ruff check src tests scripts benchmarks
       - run: uv run mypy src
       - run: uv run pytest -q
   dashboard:
