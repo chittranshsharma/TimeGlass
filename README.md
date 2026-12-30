@@ -1,24 +1,40 @@
 # Timeglass
 
-**Turn a backend bug into a small, repeatable test.** Record supported API activity, replay the failure against clean state, remove unnecessary steps, check a corrected revision, and download a standalone pytest regression test. The dashboard explains each step in plain language, with technical evidence one click away.
+**Turn a backend bug into a small test you can rerun.** Timeglass records what an API did when it failed, runs it again and again with steps left out, and keeps only the steps that cause the bug. Then it proves the result: the same steps fail on the broken version and pass on the fixed one, and you download them as a pytest file.
 
-Local-first and free to run. PostgreSQL and the core investigation flow need no AI account; Groq and Ollama are optional. This release supports three built-in FastAPI fixtures and explicitly registered trusted local adapters—it is **not** a universal production recorder. [See exact compatibility](docs/COMPATIBILITY.md).
+![An hourglass: eight recorded steps narrow to three, then split into a broken version showing the same bug and a fixed version that passes](docs/images/dashboard.png)
 
-![Timeglass dashboard showing the duplicate-order investigation and evidence timeline](docs/images/dashboard.png)
+Every block, strand and result on that screen comes from a check that really ran. Eight recorded steps went in at the top, 13 checks removed five of them, and the three left at the neck were run against both versions.
 
-### What the working release does
+## Start it
 
-| Capture | Investigate | Turn it into a test |
-|---|---|---|
-| ASGI requests and supported HTTPX dependency replies, with bounded redaction | Reproduce a specific failure, inspect the timeline, shorten actions and payloads, compare a corrected revision | Run an exported pytest bundle against faulty and fixed revisions before offering the checked ZIP |
+You need [uv](https://docs.astral.sh/uv/) and, to build the dashboard once, Node 24+ with pnpm 11. No Docker, database server or AI account.
 
-The PostgreSQL-backed worker persists progress across refreshes. The native host worker can run network-disabled Docker replay; Compose uses isolated child processes inside its worker container. The UI supports search, filters, deep links, keyboard navigation, cancellation, and optional evidence-cited AI explanations. See [architecture](docs/ARCHITECTURE.md) and the [observed phase gates](docs/PROGRESS.md).
+```powershell
+uv sync --frozen
+pnpm install --frozen-lockfile
+pnpm build
+uv run timeglass up
+```
 
-![The reduction view showing eight recorded actions shortened to three](docs/images/reduction.png)
+Your browser opens. Pick a sample bug and follow the one green button: **Run it again**, **Find the steps that matter**, **Check the fix**, **Prepare a test**, **Download the test**.
 
-<details><summary>See the mobile dashboard</summary><p><img src="docs/images/mobile.png" width="300" alt="Timeglass guided investigation at a 390-pixel mobile width"></p></details>
+`timeglass up` runs the dashboard, the API and one worker, and stops them all with Ctrl+C. Interrupted checks continue on the next start. Recordings are saved in `~/.timeglass`. If port 8765 is taken, the next free one is used and printed. Options: `--port`, `--no-browser`.
 
-### Measured on the synthetic fixtures
+The wheel contains the built dashboard, so people who install a released wheel do not need Node or this repository: `uvx --from <wheel URL or file> timeglass up`. No release has been published yet. The [recorded demo](docs/ARCHITECTURE.md#the-recorded-demo) has not been published yet either.
+
+## What it can and cannot do
+
+- It records JSON requests to supported Python ASGI apps, plus the replies they get from other services through HTTPX.
+- It includes three sample apps with planted bugs: a duplicate order, a retry after a timeout, and overselling stock. Your own app needs a small adapter that you explicitly trust.
+- It is **not** a universal production recorder, does not fix code, and does not claim to prove a root cause. [Exact compatibility and limits](docs/COMPATIBILITY.md).
+- Everything stays on your computer. The API only listens on this machine and has no login, so never expose it to a network.
+
+![Both runs side by side, with the point where the fixed version first behaves differently marked "Runs split here"](docs/images/compare.png)
+
+<details><summary>On a phone-sized screen</summary><p><img src="docs/images/mobile.png" width="300" alt="The same hourglass at 390 pixels, with similar steps grouped"></p></details>
+
+## Measured on the synthetic fixtures
 
 These are **observed local, sequential in-process results**, not production benchmarks, user productivity estimates, or guarantees for arbitrary applications. Each failure was checked 100 times in a freshly reset fixture; reduction also ran repeated baseline and final checks.
 
@@ -28,57 +44,17 @@ These are **observed local, sequential in-process results**, not production benc
 | Timeout retry | 100/100 | 7 → 2 | 627 → 218 | 10 | Passed |
 | Inventory oversell | 100/100 | 8 → 3 | 718 → 353 | 15 | Passed |
 
-An additional in-process ASGI microbenchmark on the development laptop measured median request latency of **0.425 ms** without capture and **0.551 ms** with capture (**+0.127 ms**). It excludes sockets, dependencies, database and upload; it is not a real-network overhead claim. [Methods, environment and limitations](docs/BENCHMARKS.md). The [prerecorded walkthrough](docs/walkthrough.html) is a self-contained offline HTML file; download or clone the repository and open it locally to interact with it.
+An additional in-process ASGI microbenchmark on the development laptop measured median request latency of **0.425 ms** without capture and **0.551 ms** with capture (**+0.127 ms**). It excludes sockets, dependencies, database and upload; it is not a real-network overhead claim. [Methods, environment and limitations](docs/BENCHMARKS.md).
 
-## Open this installation
+## Using the dashboard
 
-For a fresh local Docker setup, install Docker Desktop and run from the repository root:
+- **The hourglass** shows each time the example got shorter. Play, or drag the slider, to step through every check, including the ones where leaving a step out made the bug disappear. Long recordings are grouped; select a group to see its steps.
+- **Time map** places each step on the recorded time axis, with one lane per outside service. Drag along a lane, or use the arrow keys.
+- **Compare** shows the broken and the fixed run step by step and marks the first real difference.
+- **History** lists every check. **AI explanation** is optional.
+- **Developer view** shows routes, raw JSON, where checks run and the check limit.
 
-```powershell
-docker compose up --build -d
-docker compose ps
-```
-
-Open **http://127.0.0.1:8765** and click **Try this example**. This starts PostgreSQL, migrations, the API, and the verification worker; no Groq key or Ollama model is required. The Compose worker runs bounded child processes inside its container, not host-Docker replay. The default port must be free; set `$env:TIMEGLASS_PORT='8766'` before starting if another service uses 8765. `docker compose down` stops the stack without deleting its named data volumes. A completely fresh second-machine installation remains unverified; report any platform-specific issue.
-
-To reopen the native Windows development installation used for the measurements, run from this repository in PowerShell:
-
-```powershell
-powershell -NoProfile -File scripts/start-local.ps1
-```
-
-Open **http://127.0.0.1:8765**. The script starts the existing portable development PostgreSQL if present, applies migrations, and starts this checkout's API and worker. `-Build` rebuilds the dashboard. Logs: `.timeglass/logs`. Stop API/worker without deleting data using `scripts/stop-local.ps1`.
-
-The local development database uses loopback-only trust authentication. Do not expose it or reuse it for production.
-
-## Fresh native setup
-
-Requirements: Python 3.12+, uv, Node 24+, pnpm 11, and local PostgreSQL. Initial dependency installation needs internet; core workflows then need no cloud service.
-
-```powershell
-uv sync --frozen
-pnpm install --frozen-lockfile
-pnpm build
-# Only when .env does not already exist:
-Copy-Item .env.example .env
-# Edit TIMEGLASS_DATABASE_URL for your local PostgreSQL database.
-uv run alembic upgrade head
-uv run python -m timeglass.cli serve
-# Second terminal, same directory:
-uv run python -m timeglass.cli worker
-```
-
-API and worker share `.env` and `.timeglass/artifacts`. Never commit `.env`. Browser code does not receive provider keys. `/docs` is the generated API reference; `/ready` checks the migrated metadata database. The API rejects non-local Host/Origin values and requests over 8 MiB. No shared-network authentication is provided.
-
-## Browser walkthrough
-
-1. Choose **Order created twice**, **Order repeated after a delay**, or **Not enough stock**, then click **Try this example**. These are synthetic defects, not production incidents.
-2. Read the steps and evidence in **What happened**. Switch on **Developer view** for routes, status codes, raw JSON, and the check location.
-3. Follow the four guided actions: **Run it again**, **Find the shortest example**, **Check the fix**, and **Prepare a test**. The last action runs the exported test against both faulty and fixed revisions before **Download the checked test** appears.
-4. Use **Filter recordings** to narrow the list by app, version, completeness, date, or observed check result. Open **Shorter example** for retained/removed actions and stopping reason.
-5. Optionally choose Groq or Ollama in **AI explanation**, select a discovered model, and click **Explain what happened**.
-
-Job state survives refresh. The timeline is virtualized, supports arrow keys, and selected events are deep-linked. SSE progress reconnects with polling fallback. Cancellation, incomplete capture and model failures are explicit.
+Job state survives a refresh or restart. Selected steps and views have their own links. Cancellation, incomplete recordings and unconfirmed results are stated plainly.
 
 ## CLI without database or model
 
@@ -96,7 +72,7 @@ Extract the ZIP into a separate directory, create a fresh Python environment, in
 
 ## Capture your own trusted application
 
-Use `Recorder`, `CaptureMiddleware`, and `RecordingTransport` from `timeglass.sdk`; ASGI middleware observes requests and the transport tees supported HTTPX interactions. Use explicit sequential action scopes and prerequisites. `CapturePolicy` controls allowed headers, secret fields/JSON paths and limits. Time/UUID hooks are opt-in; see `timeglass.controls`. The dashboard's **Capture setup** contains an SDK example.
+Use `Recorder`, `CaptureMiddleware`, and `RecordingTransport` from `timeglass.sdk`; ASGI middleware observes requests and the transport tees supported HTTPX interactions. Use explicit sequential action scopes and prerequisites. `CapturePolicy` controls allowed headers, secret fields/JSON paths and limits. Time/UUID hooks are opt-in; see `timeglass.controls`. **How it works** in the dashboard contains an SDK example.
 
 Replay requires a trusted local context-manager factory with signature `factory(transport=..., fixed=..., controlled=...)`, yielding an ASGI app and resetting/tearing down its fixture state. Register executable configuration locally, never in a shared capsule:
 
@@ -110,13 +86,32 @@ For built-in database-backed fixtures, explicitly set `TIMEGLASS_FIXTURE_DATABAS
 
 ## Optional AI
 
-Save `GROQ_API_KEY` in ignored `.env`. Choose Groq and a discovered structured-output-compatible model in the dashboard. Only clicking Explain sends bounded, redacted evidence. Successful reports are cached in PostgreSQL by evidence/provider/model/prompt version. Rate limits receive bounded cancellable retries; long provider delays fail cleanly without retrying early. No automatic provider switch or paid upgrade. Your provider account's limits still apply.
+Save `GROQ_API_KEY` in ignored `.env`. Choose Groq and a discovered structured-output-compatible model in the dashboard. Only clicking Explain sends bounded, redacted evidence. Successful reports are cached in the database by evidence/provider/model/prompt version. Rate limits receive bounded cancellable retries; long provider delays fail cleanly without retrying early. No automatic provider switch or paid upgrade. Your provider account's limits still apply.
 
 For Ollama, [install Ollama](https://docs.ollama.com/quickstart), download a local model, and start its loopback server. Select **Ollama** and a discovered model in the dashboard. No model is installed automatically. `OLLAMA_BASE_URL` defaults to `http://127.0.0.1:11434`; only loopback HTTP endpoints are accepted. Use native mode for host Ollama: container loopback does not address the host. Timeglass uses Ollama's native [`/api/tags`](https://docs.ollama.com/api/tags) and [`/api/chat` structured output](https://docs.ollama.com/capabilities/structured-outputs), not a cloud fallback.
 
 Both providers validate against the same report schema. Facts must cite existing action IDs; invalid output is rejected. AI cannot execute fixes or decide replay outcomes. Ollama request/response contracts are tested, but **live local-model output has not been verified** because no model is installed on this machine. Compatibility can vary by local model/runtime.
 
+## PostgreSQL instead of SQLite
+
+SQLite supports one worker, which is enough for one person. For several workers, set `TIMEGLASS_DATABASE_URL` in `.env` to a local PostgreSQL database, then:
+
+```powershell
+uv run alembic upgrade head
+uv run timeglass serve
+# In a second terminal:
+uv run timeglass worker
+```
+
+SQLite files are migrated automatically. PostgreSQL is only migrated by the command above, and an unreachable PostgreSQL is an error, never a silent switch to SQLite. `timeglass doctor` shows which database, artifact folder and settings file are in use.
+
+**Upgrading from 0.1.0:** with nothing configured, 0.1.0 used PostgreSQL and a `.timeglass/artifacts` folder in the current directory. 0.2.0 uses `~/.timeglass`. Set `TIMEGLASS_DATABASE_URL` and `TIMEGLASS_DATA_DIR` to keep using the old location. Docker checks need the runner image rebuilt as `timeglass-runner:0.2.0`.
+
 ## Docker
+
+To run the whole stack with PostgreSQL in containers: `docker compose up --build -d`, then open http://127.0.0.1:8765. `docker compose down` keeps its data volumes.
+
+Checks run in Docker only when the engine is running and the runner image is already built. Timeglass never downloads an image by itself. **Docker and Compose were last verified with 0.1.0; the 0.2.0 changes have not been run in Docker yet.**
 
 ```powershell
 powershell -NoProfile -File scripts/verify-docker.ps1
@@ -129,7 +124,7 @@ $env:TIMEGLASS_TEST_DATABASE_URL='postgresql+psycopg://timeglass@127.0.0.1:55432
 uv run python scripts/verify_worker_crash.py
 ```
 
-The verification script passed on this host with Docker Engine 29.9.1. It checks three faulty/fixed scenarios, cancellation, and lease-scoped cleanup. The separate Compose smoke script checks capture, replay, minimization, fixed revision, and the saved verified export. The optional crash script terminates only the worker it starts; it requires a migrated disposable database whose name ends in _test. For the default port, stop native API/worker first and omit TIMEGLASS_PORT. These scripts do not modify Windows features or reboot.
+With 0.1.0, the verification script passed with Docker Engine 29.9.1. It checks three faulty/fixed scenarios, cancellation, and lease-scoped cleanup. The separate Compose smoke script checks capture, replay, minimization, fixed revision, and the saved verified export. The optional crash script terminates only the worker it starts; it requires a migrated disposable database whose name ends in _test. For the default port, stop native API/worker first and omit TIMEGLASS_PORT. These scripts do not modify Windows features or reboot.
 
 Docker replay uses no network, read-only filesystem, non-root image, CPU/memory/PID limits, dropped capabilities and no host mounts/socket. API receives no Docker socket. Compose's worker executes child processes inside its worker container; per-replay Docker requires the native host worker with engine access. These modes have different isolation. Never use broad Docker prune commands for cleanup.
 
@@ -138,15 +133,19 @@ Docker replay uses no network, read-only filesystem, non-root image, CPU/memory/
 ```powershell
 uv run ruff check src tests scripts
 uv run mypy src
-pnpm typecheck
-pnpm build
-# Dedicated migrated test database only: integration tests clear its metadata.
-$env:TIMEGLASS_TEST_DATABASE_URL='postgresql+psycopg://timeglass@127.0.0.1:55432/timeglass_test'
 uv run pytest -q
+pnpm typecheck
+pnpm --filter @timeglass/web test
+pnpm build
+# Installs the wheel in a clean environment and completes the whole story:
+uv run python scripts/verify_wheel.py
+# Records the static demo again from real runs, then builds it:
+uv run python scripts/record_demo.py
+pnpm --filter @timeglass/web build:demo
 uv run python benchmarks/run.py --defect duplicate --attempts 100 --output benchmark.json
 uv run python benchmarks/capture_overhead.py --output .timeglass/capture-overhead.json
 ```
 
-Without the test database URL, PostgreSQL tests explicitly skip. CI is included but not remotely executed. Benchmarks report actual fixture results, not production performance. See [architecture](docs/ARCHITECTURE.md), [compatibility](docs/COMPATIBILITY.md), and [progress](docs/PROGRESS.md).
+Database tests always run on SQLite. To run them on PostgreSQL too, set `TIMEGLASS_TEST_DATABASE_URL` to a migrated, disposable database whose name ends in `_test`; the tests clear it. Benchmarks report fixture results, not production performance. See [architecture](docs/ARCHITECTURE.md), [compatibility](docs/COMPATIBILITY.md), and [progress](docs/PROGRESS.md).
 
 MIT licensed (© 2026 Chittransh Sharma). See [LICENSE](LICENSE). Third-party packages and container-base licenses remain subject to their own terms; the [dependency metadata inventory](docs/dependency-licenses.json) is not legal clearance.

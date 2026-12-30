@@ -1,131 +1,102 @@
 ---
 name: Timeglass
-description: A dark, evidence-first backend investigation workspace
+description: A dark workspace where a recording narrows to the steps that matter
 colors:
   primary: "#99e1cf"
   primary-ground: "#19372f"
   ground: "#101820"
-  rail: "#121c26"
   surface: "#16212c"
   surface-raised: "#1c2935"
   border: "#2c3a48"
   border-strong: "#4b5b6b"
   text: "#e6edf4"
   muted: "#a1afbe"
-  faint: "#8191a2"
   failure: "#f5a5b0"
   failure-ground: "#39232d"
-  caution: "#efc992"
-  caution-ground: "#342d22"
+  evidence: "#efc992"
+  evidence-ground: "#342d22"
 typography:
   headline:
     fontFamily: "Public Sans Variable, Segoe UI, sans-serif"
-    fontSize: "29px"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "-0.035em"
+    fontSize: "28px"
+    fontWeight: 650
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
   body:
     fontFamily: "Public Sans Variable, Segoe UI, sans-serif"
-    fontSize: "14px"
+    fontSize: "15px"
   data:
     fontFamily: "JetBrains Mono Variable, Consolas, monospace"
-    fontSize: "12px"
+    fontSize: "13px"
 rounded:
   control: "6px"
-  field: "7px"
-  panel: "9px"
-  tag: "5px"
+  menu: "8px"
+  tag: "4px"
 spacing:
   tight: "8px"
   group: "12px"
-  panel: "15px"
-  section: "24px"
+  panel: "16px"
+  section: "28px"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "#142b25"
     rounded: "{rounded.control}"
-    padding: "9px 11px"
+    padding: "8px 16px"
   button-secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.control}"
-    padding: "9px 11px"
+    padding: "8px 16px"
 ---
 
 # Design System: Timeglass
 
 ## Overview
 
-**Creative North Star: "The Evidence Workbench"**
+**The hourglass is the product.** A long recording enters at the top, checks remove what does not matter, the smallest confirmed set sits at the neck, and it widens again into proof: the broken version and the fixed one. It is the only large visual element. Everything else is quieter than it.
 
-Dark, calm and precise: recorded evidence leads, controls stay compact, and meaningful states remain legible. The user's confirmed dark interface uses clear timelines and adjacent evidence panels rather than decorative dashboards.
+**The Evidence Rule.** Every block, strand, number and colour comes from a job that ran. An empty part of the glass says what will appear there; it never previews a result.
 
-The reusable signature is an ordered strip of real actions with selected or retained events made explicit. Public Sans carries human interpretation; JetBrains Mono carries structured payloads, identifiers and measurements. Fonts are self-hosted.
+## Colours
 
-**Key Characteristics:** evidence-first, restrained color, compact controls, layered slate surfaces, responsive stacking.
+Each colour keeps one meaning, and an icon or words always accompany it.
 
-## Colors
+| Colour | Meaning |
+|---|---|
+| Sand `#efc992` | Steps that matter |
+| Rose `#f5a5b0` | The failure |
+| Teal `#99e1cf` | Passing, and the one main button |
+| Slate | Everything not yet known, or removed (dashed) |
 
-### Primary
-
-Pale teal identifies the primary replay action, positive readiness and selection accents. Its darker ground holds readable status labels.
-
-### Secondary
-
-Rose identifies an observed failure; amber identifies incomplete or unavailable state. Text labels accompany both.
-
-### Neutral
-
-Blue-charcoal ground, slate surfaces and cool-white text form a tonal hierarchy. Muted text remains readable; subtle borders distinguish panels without shadows.
-
-**The Evidence Rule.** Color indicates state, never a fabricated result.
+Caution is a neutral notice with an icon. It has no colour of its own.
 
 ## Typography
 
-Public Sans is the interface face. Headings use the recorded headline scale; controls and metadata use smaller12px/11px roles. JetBrains Mono is reserved for code, paths, IDs, status codes and timing. Long narrative copy uses comfortable line spacing; JSON panes scroll rather than widening the page.
-
-**The Two Voices Rule.** Human interpretation uses sans; executable or measured evidence uses mono.
+Public Sans for everything people read. JetBrains Mono only for code, routes and raw data. Sentence case everywhere. Text is never smaller than 12px, and controls are at least 44px high.
 
 ## Layout
 
-Desktop uses a204px navigation rail,224px capture list and flexible investigation area. The main work area splits timeline and inspector. At1250px the evidence stacks; at1000px navigation moves to the top; at720px the capture list stacks. At450px controls wrap for phone widths. Spacing groups use the frontmatter scale; actual rows remain66px for virtualization.
+A thin top bar, a 264px recording list and one investigation column. The list moves below the investigation at 1080px. Grids become one column at 720px. The page never scrolls sideways at 390px: the hourglass puts more steps in each block instead.
 
-## Elevation & Depth
+One main button per recording always offers the next useful step. Less common actions are in a menu beside it.
 
-Depth is tonal, with one-pixel boundaries and no ornamental shadows. Selection uses a distinct slate-teal surface. Focus uses a visible2px ring, not a glow. Reduced-motion preferences disable nonessential animation.
+## The hourglass
 
-## Shapes
+- One row per time the example got shorter, at most six; the middle collapses into "2 more rounds".
+- A strand joins each surviving step to itself in the next row. A thicker strand carries more steps.
+- Neighbouring steps with the same route share a block. The failing step always has its own.
+- Steps are real buttons, and groups open a native popover. The drawing behind them is hidden from screen readers, and a written list describes every check.
+- A dashed block in the last row was left out in the check being shown.
 
-Compact rounded controls, modest panel corners and small status labels. Rectangular action cells preserve chronological order. Lucide supplies a consistent line-icon system; icons do not replace control names.
+## Motion
 
-## Components
+Motion only shows a real change: rows arrive, strands pour, removed steps fall. With reduced motion, the final state appears at once.
 
-### Buttons
+## Do and don't
 
-Primary teal is reserved for the immediate workflow action. Secondary controls use the surface with a visible border. Hover changes surface/border; disabled states remain explicit. Focus is keyboard-visible. Mobile controls wrap, retaining full labels.
-
-### Inputs
-
-Dark ground, strong boundary, muted placeholder, teal caret and visible focus. Search and provider selectors have accessible labels. Provider key fields are never rendered in the browser.
-
-### Navigation
-
-Text-and-icon navigation uses a slate-teal selected surface. Radix tabs handle investigation views; the location hash preserves event/view selection.
-
-### Timeline and evidence
-
-Virtualized66px action rows pair method/path with actual timing and response status. Selected rows update the adjacent JSON inspector. Reduction compares actual retained/removed actions. The inspector uses text-only syntax coloring and separate request/response/replay controls.
-
-### Status tags
-
-Compact labels combine color with plain language. Unavailable Docker and disabled AI are conditions, not false errors. AI facts, hypotheses and missing evidence remain separate.
-
-## Do's and Don'ts
-
-- Do preserve visible focus, full action labels and responsive stacking.
-- Do render recorded measurements and explicit unavailable states.
+- Do explain what a check showed: "Without steps 5 and 6, the bug disappears. They stay for now."
 - Do keep payloads and model output as untrusted text.
-- Don't communicate outcomes through color alone.
-- Don't add fabricated metrics or decorative evidence.
-- Don't route local inference to a cloud provider automatically.
+- Don't rely on colour alone.
+- Don't use all-caps labels, invented metrics, or decoration that carries no data.
+- Don't send local work to a cloud service automatically.

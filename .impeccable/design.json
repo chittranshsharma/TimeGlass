@@ -1,30 +1,148 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-20T15:10:00Z",
+  "generatedAt": "2026-12-31T00:00:00Z",
   "title": "Design System: Timeglass",
   "extensions": {
     "colorMeta": {
-      "primary": {"role":"primary","displayName":"Evidence Teal","tonalRamp":["#102d25","#19372f","#285648","#427c6b","#6cad9a","#99e1cf","#b3eddf","#e5fff7"]},
-      "ground": {"role":"neutral","displayName":"Blue Charcoal","tonalRamp":["#101820","#121c26","#16212c","#1c2935","#2c3a48","#4b5b6b","#a1afbe","#e6edf4"]}
+      "primary": {
+        "role": "primary",
+        "displayName": "Evidence Teal",
+        "tonalRamp": [
+          "#102d25",
+          "#19372f",
+          "#285648",
+          "#427c6b",
+          "#6cad9a",
+          "#99e1cf",
+          "#b3eddf",
+          "#e5fff7"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Blue Charcoal",
+        "tonalRamp": [
+          "#101820",
+          "#16212c",
+          "#1c2935",
+          "#2c3a48",
+          "#4b5b6b",
+          "#a1afbe",
+          "#e6edf4"
+        ]
+      },
+      "evidence": {
+        "role": "state",
+        "displayName": "Sand: steps that matter",
+        "tonalRamp": [
+          "#342d22",
+          "#8f7a58",
+          "#efc992"
+        ]
+      },
+      "failure": {
+        "role": "state",
+        "displayName": "Rose: the failure",
+        "tonalRamp": [
+          "#39232d",
+          "#f5a5b0"
+        ]
+      }
     },
     "shadows": [],
-    "motion": [{"name":"control-transition","value":"150ms ease-out","purpose":"Control background, border and text changes; reduced motion respected."}],
-    "breakpoints": [{"name":"stack-evidence","value":"1250px"},{"name":"top-navigation","value":"1000px"},{"name":"stack-captures","value":"720px"},{"name":"phone","value":"450px"}]
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "150ms",
+        "purpose": "Control background, border and text changes."
+      },
+      {
+        "name": "evidence-change",
+        "value": "420-700ms cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Rows arrive, strands pour and removed steps fall, only when a check changed them. Reduced motion shows the final state at once."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack-recordings",
+        "value": "1080px"
+      },
+      {
+        "name": "single-column",
+        "value": "720px"
+      }
+    ]
   },
   "components": [
-    {"name":"Primary button","kind":"button","refersTo":"button-primary","description":"Immediate workflow action.","html":"<button class=\"ds-primary\">Replay failure</button>","css":".ds-primary{background:var(--teal,#99e1cf);color:#142b25;border:1px solid transparent;border-radius:6px;padding:9px 11px;font:500 12px sans-serif;min-height:36px;cursor:pointer}.ds-primary:hover{background:#b3eddf}.ds-primary:focus-visible{outline:2px solid #9edace;outline-offset:4px}.ds-primary:disabled{opacity:.5;cursor:not-allowed}"},
-    {"name":"Secondary button","kind":"button","refersTo":"button-secondary","description":"Supporting workflow action.","html":"<button class=\"ds-secondary\">Minimize</button>","css":".ds-secondary{background:var(--surface,#16212c);color:var(--text,#e6edf4);border:1px solid #4b5b6b;border-radius:6px;padding:9px 11px;font:500 12px sans-serif;min-height:36px}.ds-secondary:hover{background:#253744}.ds-secondary:focus-visible{outline:2px solid #9edace;outline-offset:4px}"},
-    {"name":"Search field","kind":"input","description":"Find recorded captures.","html":"<input class=\"ds-search\" aria-label=\"Search captures\" placeholder=\"Search captures…\" />","css":".ds-search{background:var(--ground,#101820);color:var(--text,#e6edf4);border:1px solid #4b5b6b;border-radius:7px;padding:9px 11px;font:12px sans-serif;caret-color:#99e1cf}.ds-search::placeholder{color:#a1afbe}.ds-search:hover{border-color:#617786}.ds-search:focus-visible{outline:2px solid #9edace;outline-offset:4px}"},
-    {"name":"Navigation","kind":"nav","description":"Selected workspace section.","html":"<button class=\"ds-nav\" aria-current=\"page\">Investigations</button>","css":".ds-nav{background:#203a3d;color:#c2f0e4;border:0;border-radius:7px;padding:11px 12px;font:13px sans-serif;min-height:42px}.ds-nav:hover{background:#28474a}.ds-nav:focus-visible{outline:2px solid #9edace;outline-offset:4px}"},
-    {"name":"Readiness tag","kind":"chip","description":"Status with an explicit text label.","html":"<span class=\"ds-tag\">Capture complete</span>","css":".ds-tag{display:inline-flex;background:#19372f;color:#99e1cf;border-radius:5px;padding:4px 7px;font:11px sans-serif;line-height:1.2;white-space:nowrap}"},
-    {"name":"Evidence panel","kind":"custom","description":"Flat bounded evidence surface, not a metric card.","html":"<section class=\"ds-panel\"><h2>Evidence</h2><code>GET /audit</code></section>","css":".ds-panel{background:#131d27;color:#e6edf4;border:1px solid #2c3a48;border-radius:9px;padding:15px}.ds-panel h2{font:600 12px sans-serif;margin:0 0 18px}.ds-panel code{font:12px monospace}"}
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one next useful step.",
+      "html": "<button class=\"ds-primary\">Find the steps that matter</button>",
+      "css": ".ds-primary{background:#99e1cf;color:#142b25;border:1px solid #99e1cf;border-radius:6px;padding:8px 20px;font:500 15px 'Public Sans Variable',sans-serif;min-height:44px;font-weight:600;cursor:pointer}.ds-primary:hover{background:#b9f0e2}.ds-primary:focus-visible{outline:2px solid #99e1cf;outline-offset:3px}.ds-primary:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Supporting action.",
+      "html": "<button class=\"ds-secondary\">Record a sample</button>",
+      "css": ".ds-secondary{background:none;color:#e6edf4;border:1px solid #4b5b6b;border-radius:6px;padding:8px 16px;font:500 15px 'Public Sans Variable',sans-serif;min-height:44px;}.ds-secondary:hover{background:#1c2935}.ds-secondary:focus-visible{outline:2px solid #99e1cf;outline-offset:3px}"
+    },
+    {
+      "name": "Step that matters",
+      "kind": "custom",
+      "description": "A recorded step kept by the checks.",
+      "html": "<button class=\"ds-step\"><span>6</span><b>Order</b></button>",
+      "css": ".ds-step{display:flex;flex-direction:column;justify-content:center;width:110px;height:56px;padding:4px 8px;text-align:left;background:#342d22;color:#efc992;border:1px solid #8f7a58;border-radius:6px;font:550 13px 'Public Sans Variable',sans-serif}.ds-step span{font-size:12px;color:#cdb185}.ds-step:focus-visible{outline:2px solid #99e1cf;outline-offset:3px}"
+    },
+    {
+      "name": "Failing step",
+      "kind": "custom",
+      "description": "Where the problem appears. Always its own block, always with an icon.",
+      "html": "<button class=\"ds-fail\"><span>8 &#9888;</span><b>Final check</b></button>",
+      "css": ".ds-fail{display:flex;flex-direction:column;justify-content:center;width:110px;height:56px;padding:4px 8px;text-align:left;background:#39232d;color:#f5a5b0;border:1px solid #f5a5b0;border-radius:6px;font:550 13px 'Public Sans Variable',sans-serif}.ds-fail:focus-visible{outline:2px solid #99e1cf;outline-offset:3px}"
+    },
+    {
+      "name": "Notice",
+      "kind": "custom",
+      "description": "Caution and limits. Neutral, never coloured.",
+      "html": "<p class=\"ds-notice\">Check limit reached. A shorter example may exist.</p>",
+      "css": ".ds-notice{background:#1c2935;color:#e6edf4;border-radius:6px;padding:10px 14px;margin:0;font:15px 'Public Sans Variable',sans-serif}"
+    }
   ],
   "narrative": {
-    "northStar":"The Evidence Workbench",
-    "overview":"Dark, calm and precise: recorded evidence leads, controls stay compact, and meaningful states remain legible. The user's confirmed dark interface uses clear timelines and adjacent evidence panels rather than decorative dashboards.",
-    "keyCharacteristics":["evidence-first","restrained color","compact controls","layered slate surfaces","responsive stacking"],
-    "rules":[{"name":"The Evidence Rule","body":"Color indicates state, never a fabricated result.","section":"colors"},{"name":"The Two Voices Rule","body":"Human interpretation uses sans; executable or measured evidence uses mono.","section":"typography"}],
-    "dos":["Do preserve visible focus, full action labels and responsive stacking.","Do render recorded measurements and explicit unavailable states.","Do keep payloads and model output as untrusted text."],
-    "donts":["Don't communicate outcomes through color alone.","Don't add fabricated metrics or decorative evidence.","Don't route local inference to a cloud provider automatically."]
+    "northStar": "The hourglass is the product",
+    "overview": "A long recording narrows to the steps that matter, then widens into proof. The hourglass is the only large visual element; everything else is quieter.",
+    "keyCharacteristics": [
+      "one dominant visual",
+      "one meaning per colour",
+      "one next button",
+      "plain sentences",
+      "nothing shown that did not run"
+    ],
+    "rules": [
+      {
+        "name": "The Evidence Rule",
+        "body": "Every block, strand, number and colour comes from a job that ran.",
+        "section": "colors"
+      },
+      {
+        "name": "One meaning per colour",
+        "body": "Sand marks steps that matter, rose the failure, teal passing and the main button.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do explain what each check showed in a sentence.",
+      "Do keep payloads and model output as untrusted text.",
+      "Do group steps instead of scrolling the page sideways."
+    ],
+    "donts": [
+      "Don't communicate outcomes through colour alone.",
+      "Don't use all-caps labels, invented metrics or decoration without data.",
+      "Don't send local work to a cloud service automatically."
+    ]
   }
 }
