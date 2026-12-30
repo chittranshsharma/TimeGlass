@@ -8,7 +8,7 @@ export interface Story {
   /** The latest usable reduction. Comparison and export only count when they belong to it. */
   reductionJob?: Job;
   reduction?: Reduction;
-  /** The latest reduction attempt that ended without a usable result, when nothing usable exists. */
+  /** The newest reduction attempt, when it ended without a usable result. An older usable one may still be shown. */
   failedAttempt?: Job;
   trail: Check[];
   limited: boolean;
@@ -36,14 +36,16 @@ export function storyOf(jobs: Job[]): Story {
   const verifiedExport = jobs.find(job => job.kind === 'verify_export' && mine(job));
   const reproduced = jobs.some(job => job.kind === 'replay' && job.state === 'succeeded' && (job.result as ReplayResult).outcome === 'same_failure');
   const shrinking = running?.kind === 'minimize';
-  const failedAttempt = !usable && !shrinking ? attempts[0] : undefined;
+  const failedAttempt = attempts[0] && attempts[0] !== usable && !isActive(attempts[0]) ? attempts[0] : undefined;
   const shown = shrinking ? running : usable ?? failedAttempt;
-  const trail = (shown?.result as Reduction | null)?.trail ?? shown?.progress.trail ?? [];
+  const saved = (shown?.result as Reduction | null)?.trail ?? shown?.progress.trail ?? [];
+  // A search resumed from 0.1.0 progress has only the end of its history, which would draw a wrong start.
+  const trail = saved[0]?.stage === 'baseline' ? saved : [];
   return {
     // A search only starts leaving steps out once the full recording has failed the same way repeatedly.
     running, reproduced: reproduced || trail.some(check => check.stage !== 'baseline'), comparison, verifiedExport, failedAttempt, reductionJob: usable, reduction, trail,
     limited: reduction?.reason === 'budget_exhausted',
-    state: shrinking ? 'shrinking' : failedAttempt ? 'unconfirmed' : !usable ? 'recorded' : proves(comparison) && verifiedExport ? 'proven' : 'shrunk',
+    state: shrinking ? 'shrinking' : !usable ? failedAttempt ? 'unconfirmed' : 'recorded' : proves(comparison) && verifiedExport ? 'proven' : 'shrunk',
   };
 }
 
@@ -59,12 +61,13 @@ export function nextStep(capsule: Capsule, story: Story): Next | null {
 const shrinks = (check: Check) => check.stage === 'requests' && check.outcome === 'same_failure';
 
 /** One row for the recording, then one for each time it got shorter, up to a position in the history. */
-export function rowsAt(source: { trail?: Check[]; capsule?: Capsule; original_actions?: number }, total: number, position: number): Row[] {
-  const first: Row = { check: null, indexes: range(total), skipped: 0 };
+export function rowsAt(source: { trail?: Check[]; capsule?: Capsule }, original: Capsule, position: number): Row[] {
+  const first: Row = { check: null, indexes: range(original.actions.length), skipped: 0 };
   if (!source.trail?.length) {
     // Results saved before 0.2.0 have no history, only an ending.
-    const kept = source.capsule?.actions.length;
-    return kept === undefined ? [first] : [first, { check: null, indexes: range(total).slice(total - kept), skipped: 0 }];
+    if (!source.capsule) return [first];
+    const kept = new Set(source.capsule.actions.map(action => action.id));
+    return [first, { check: null, indexes: first.indexes.filter(index => kept.has(original.actions[index].id)), skipped: 0 }];
   }
   const rows = source.trail.slice(0, position + 1).filter(shrinks).map(check => ({ check: check.number, indexes: expand(check.steps), skipped: 0 }));
   const room = MAX_ROWS - 1;
@@ -74,7 +77,7 @@ export function rowsAt(source: { trail?: Check[]; capsule?: Capsule; original_ac
   return [first, rows[0], ...tail];
 }
 
-/** Fits steps into at most `capacity` blocks. The failing step always stays on its own. */
+/** Fits steps into `capacity` blocks, or three when the failing step, always on its own, has steps on both sides. */
 export function groupSteps(capsule: Capsule, indexes: number[], capacity: number): Block[] {
   const failing = capsule.actions.findIndex(action => action.id === capsule.predicate.action_id);
   const single = indexes.map(index => ({ indexes: [index], failing: index === failing }));
@@ -90,7 +93,7 @@ export function groupSteps(capsule: Capsule, indexes: number[], capacity: number
   const at = merged.findIndex(block => block.failing);
   const before = at < 0 ? merged : merged.slice(0, at);
   const after = at < 0 ? [] : merged.slice(at + 1);
-  const slots = Math.max(1, capacity - (at < 0 ? 0 : 1));
+  const slots = Math.max(before.length && after.length ? 2 : 1, capacity - (at < 0 ? 0 : 1));
   const forAfter = !after.length ? 0 : !before.length ? slots : Math.min(slots - 1, Math.max(1, Math.round(slots * after.length / (before.length + after.length))));
   return [...bundle(before, slots - forAfter), ...(at < 0 ? [] : [merged[at]]), ...bundle(after, forAfter)];
 }

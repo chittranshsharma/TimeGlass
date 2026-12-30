@@ -20,7 +20,8 @@ from timeglass.models import Capsule, ReplayResult, canonical, identifier
 Control = Callable[[], Awaitable[bool]]
 MAX_OUTPUT = 16 * 1024 * 1024
 # Ctrl+C in the terminal must stop Timeglass, not make a running check look like a failed one.
-# The parent always kills its own checks, and a check whose parent died loses its input and exits.
+# The parent kills its own checks when it stops. If the parent itself is killed, a check runs to its
+# end and its result is discarded.
 DETACHED: dict[str, Any] = (
     {"creationflags": 0x00000200} if sys.platform == "win32" else {"start_new_session": True}
 )

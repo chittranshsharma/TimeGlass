@@ -15,25 +15,31 @@ const exported = job('e1', 'verify_export', { source_job: 'r1', verified: true }
 const all = (row: { blocks: { indexes: number[] }[] }) => row.blocks.flatMap(block => block.indexes);
 
 test('the real sample narrows 8, 4, 3', () => {
-  const sizes = (position: number) => rowsAt(reduction, 8, position).map(row => row.indexes.length);
+  const sizes = (position: number) => rowsAt(reduction, capsule, position).map(row => row.indexes.length);
   assert.deepEqual(sizes(2), [8]);
   assert.deepEqual(sizes(3), [8, 4]);
   assert.deepEqual(sizes(5), [8, 4]);
   assert.deepEqual(sizes(12), [8, 4, 3]);
-  assert.deepEqual(rowsAt(reduction, 8, 12).at(-1), { check: 7, indexes: [5, 6, 7], skipped: 0 });
+  assert.deepEqual(rowsAt(reduction, capsule, 12).at(-1), { check: 7, indexes: [5, 6, 7], skipped: 0 });
 });
 
 test('a result without history shows only its start and end', () => {
   const old = { ...reduction, trail: undefined };
-  assert.deepEqual(rowsAt(old, 8, 0).map(row => [row.check, row.indexes.length]), [[null, 8], [null, 3]]);
+  assert.deepEqual(rowsAt(old, capsule, 0).map(row => [row.check, row.indexes.length]), [[null, 8], [null, 3]]);
+  // The kept steps are looked up, never assumed to be the last ones.
+  const early = { ...reduction.capsule, actions: [capsule.actions[1], capsule.actions[2]] };
+  assert.deepEqual(rowsAt({ capsule: early }, capsule, 0).at(-1)?.indexes, [1, 2]);
+  assert.deepEqual(storyOf([job('r0', 'minimize', { ...reduction, trail: reduction.trail!.slice(9) })]).trail, []);
 });
 
 test('many shrinks collapse the middle', () => {
   const trail = Array.from({ length: 12 }, (_, index) => ({ number: index + 1, stage: 'requests' as const, steps: [[index + 1, 19]] as [number, number][], bytes: 1, outcome: 'same_failure' as const, ms: 1 }));
-  const rows = rowsAt({ ...reduction, trail }, 20, 11);
+  const long = { ...capsule, actions: Array.from({ length: 20 }, (_, index) => ({ ...capsule.actions[0], id: `s${index}` })) };
+  const rows = rowsAt({ ...reduction, trail }, long, 11);
   assert.equal(rows.length, 6);
   assert.equal(rows.reduce((sum, row) => sum + row.skipped, 0), 7);
   assert.equal(rows.at(-1)?.indexes.length, 8);
+  assert.deepEqual(rowsAt({ ...reduction, trail }, long, 2).map(row => row.indexes.length), [20, 19, 18, 17]);
 });
 
 test('303 steps group into few blocks and keep the failing step alone', () => {
@@ -52,6 +58,12 @@ test('303 steps group into few blocks and keep the failing step alone', () => {
   assert.ok(blocks.length <= 4);
   assert.deepEqual(blocks.find(block => block.failing)?.indexes, [150]);
   assert.deepEqual(all({ blocks }), indexes);
+});
+
+test('no step disappears when there is room for only two blocks', () => {
+  const middle = { ...capsule, predicate: { ...capsule.predicate, action_id: capsule.actions[5].id } };
+  const blocks = groupSteps(middle, [0, 5, 6, 7], 2);
+  assert.deepEqual([all({ blocks }), blocks.find(block => block.failing)?.indexes], [[0, 5, 6, 7], [5]]);
 });
 
 test('repeated neighbours merge before anything else is bundled', () => {
@@ -106,7 +118,9 @@ test('proof from an older reduction never appears under a newer one', () => {
 test('unconfirmed, cancelled and running reductions are told apart', () => {
   const failed = job('r3', 'minimize', { ...reduction, reason: 'validation_failed' });
   assert.equal(storyOf([failed]).state, 'unconfirmed');
-  assert.equal(storyOf([failed, reduced]).reductionJob?.id, 'r1');
+  const after = storyOf([failed, compared, exported, reduced]);
+  assert.deepEqual([after.reductionJob?.id, after.state, after.failedAttempt?.id], ['r1', 'proven', 'r3']);
+  assert.equal(storyOf([reduced, failed]).failedAttempt, undefined);
   const cancelled = job('r4', 'minimize', null, 'cancelled', { trail: reduction.trail?.slice(0, 4) });
   assert.deepEqual([storyOf([cancelled]).state, storyOf([cancelled]).trail.length], ['unconfirmed', 4]);
   assert.equal(nextStep(capsule, storyOf([cancelled])), 'minimize');

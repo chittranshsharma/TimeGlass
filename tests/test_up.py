@@ -2,6 +2,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -26,6 +27,14 @@ def test_default_port_moves_on_but_an_explicit_port_does_not() -> None:
     finally:
         first.close()
         second.close()
+
+
+def test_a_port_used_on_every_address_counts_as_taken() -> None:
+    with socket.socket() as other:
+        other.bind(("0.0.0.0", 0))
+        other.listen()
+        with pytest.raises(ValueError, match="already in use"):
+            pick_socket(other.getsockname()[1])
 
 
 def test_sqlite_allows_one_worker(tmp_path: Path) -> None:
@@ -111,7 +120,7 @@ def test_up_serves_works_stops_cleanly_and_resumes(tmp_path: Path) -> None:
     try:
         with httpx.Client(base_url=address, timeout=15) as client:
             started = time.monotonic()
-            wait_for(client, job_id, 4, runs=2)
+            wait_for(client, job_id, 4, runs=1)  # A deliberate stop does not count as an attempt.
             assert time.monotonic() - started < 30, "an interrupted job must not wait out its lease"
         interrupt(process)
     finally:

@@ -6,7 +6,7 @@ import { api, demo, fileUrl } from './api';
 import { Compare } from './Compare';
 import { Evidence } from './Evidence';
 import { Hourglass } from './Hourglass';
-import { date, exampleNames, friendlyError, jobNames, nextLabels, outcomeLabels, samples, storyLine } from './language';
+import { date, exampleNames, friendlyError, isSample, jobNames, nextLabels, outcomeLabels, samples, searchEnded, storyLine } from './language';
 import { AIView, HistoryView, Samples, SettingsView, SetupView } from './panels';
 import { nextStep, rowsAt, storyOf } from './story';
 import { TimeMap } from './TimeMap';
@@ -72,13 +72,13 @@ function Recordings({ current, onOpen, onRecord, onUpload, busy }: { current: st
       <label>App name<input value={filters.project} onChange={event => change('project', event.target.value)} /></label>
       <label>App version<input value={filters.revision} onChange={event => change('revision', event.target.value)} /></label>
       <label>Recording<select value={filters.complete} onChange={event => change('complete', event.target.value)}><option value="">Any</option><option value="true">Ready for checks</option><option value="false">Some steps missing</option></select></label>
-      <label>Checks<select value={filters.outcome} onChange={event => change('outcome', event.target.value)}><option value="">Any result</option><option value="same_failure">Bug happened again</option><option value="passed">A fix passed</option><option value="untried">Not tested yet</option></select></label>
+      <label>Checks<select value={filters.outcome} onChange={event => change('outcome', event.target.value)}><option value="">Any result</option><option value="same_failure">Bug happened again</option><option value="passed">Bug did not happen</option><option value="untried">Not tested yet</option></select></label>
       <label>Recorded after<input type="date" value={filters.recorded_after} onChange={event => change('recorded_after', event.target.value)} /></label>
       <button className="button" onClick={() => { setFilters(none); setSearch(''); setPage(0); }}>Clear filters</button>
     </details></>}
     <ErrorMessage error={list.error} />
     <ul className="recording-list">{list.data?.map(item => <li key={item.id}><button className={item.id === current ? 'current' : ''} aria-current={item.id === current ? 'page' : undefined} onClick={() => onOpen(item.id)}>
-      <strong>{exampleNames[item.fixture ?? ''] ?? item.project}</strong>
+      <strong>{isSample(item) ? exampleNames[item.fixture!] : item.project}</strong>
       <span className="recording-meta"><span className={item.proven ? 'proven' : ''}>{item.proven && <CheckCircle2 size={14} aria-hidden="true" />}{progressOf(item)}</span><time dateTime={item.created_at}>{date(item.created_at)}</time></span>
     </button></li>)}</ul>
     {list.data?.length === 0 && filtering && <p className="muted small">No recordings match.</p>}
@@ -98,9 +98,9 @@ function Investigation({ capsule, jobs, status, view, event, navigate, onError }
   const [budget, setBudget] = useState(100);
   const details = useRef<HTMLDivElement>(null);
   const story = storyOf(jobs);
-  const { running, reduction, reductionJob, verifiedExport } = story;
+  const { running, reduction, reductionJob, verifiedExport, failedAttempt } = story;
   const reconnecting = useProgress(running, capsule.id);
-  const execution = place === 'auto' ? status?.runner_ready ? 'docker' : 'native' : place;
+  const execution = place === 'auto' ? status?.runner_ready && capsule.fixture in exampleNames ? 'docker' : 'native' : place;
   const queued = () => { onError(null); void client.invalidateQueries({ queryKey: ['jobs', capsule.id] }); };
   const run = useMutation({
     mutationFn: ({ kind, fixed = false, budget: limit = budget }: Run) => api(`/capsules/${capsule.id}/${kind}`, kind === 'export-checks' ? { source_job: reductionJob?.id } : kind === 'comparisons' ? { source_job: reductionJob?.id, execution } : { execution, budget: limit, fixed, simplify_payloads: true }),
@@ -116,12 +116,12 @@ function Investigation({ capsule, jobs, status, view, event, navigate, onError }
   const latest = jobs[0];
   const start: Record<'replay' | 'minimize' | 'compare' | 'export', Run> = { replay: { kind: 'replays' }, minimize: { kind: 'minimizations' }, compare: { kind: 'comparisons' }, export: { kind: 'export-checks' } };
   const open = (id: string) => { navigate({ capsule: capsule.id, event: id, view: 'timeline' }); details.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
-  const sample = capsule.fixture in exampleNames;
-  const checks = running?.progress.attempts;
-  const left = rowsAt(story, capsule.actions.length, story.trail.length).at(-1)!.indexes.length;
+  const sample = isSample(capsule);
+  const checks = running?.kind === 'minimize' ? running.progress.attempts : undefined;
+  const left = story.trail.length > 0 && rowsAt(story, capsule, story.trail.length).at(-1)!.indexes.length;
   return <>
     <header className="investigation-header">
-      <div><h1>{exampleNames[capsule.fixture] ?? `Recorded problem in ${capsule.project}`}</h1>
+      <div><h1>{sample ? exampleNames[capsule.fixture] : `Recorded problem in ${capsule.project}`}</h1>
         <p className="muted">{sample ? 'Sample app' : `${capsule.project}, version ${capsule.revision}`}, recorded {date(capsule.captured_at)}</p></div>
       <div className="button-row">
         {next === 'download' ? <a className="button primary" href={fileUrl(`/jobs/${verifiedExport!.id}/export`)} download><ArrowDownToLine size={17} aria-hidden="true" />{nextLabels.download}</a>
@@ -138,12 +138,13 @@ function Investigation({ capsule, jobs, status, view, event, navigate, onError }
       </div>
     </header>
     <div className="story-line" role="status">
-      {running ? <><LoaderCircle size={18} className="spin" aria-hidden="true" /><p>{running.cancel_requested ? 'Stopping…' : `${jobNames[running.kind]}: ${running.state === 'queued' ? 'waiting for the worker' : checks ? `check ${checks}, ${left} steps left` : 'running'}`}{reconnecting && '. Reconnecting; the check is still saved'}{demo && <span className="muted"> (took {demo.seconds(running)} s)</span>}</p>{demo ? <><button className="button" onClick={demo.faster}>Faster</button><button className="button" onClick={demo.skip}>Skip</button></> : <button className="button" onClick={() => cancel.mutate()} disabled={running.cancel_requested}>Cancel</button>}</>
+      {running ? <><LoaderCircle size={18} className="spin" aria-hidden="true" /><p>{running.cancel_requested ? 'Stopping…' : `${jobNames[running.kind]}: ${running.state === 'queued' ? 'waiting for the worker' : checks ? `check ${checks}${left ? `, ${left} steps left` : ''}` : 'running'}`}{reconnecting && '. Reconnecting; the check is still saved'}{demo && <span className="muted"> (took {demo.seconds(running)} s)</span>}</p>{demo ? <><button className="button" onClick={demo.faster}>Faster</button><button className="button" onClick={demo.skip}>Skip</button></> : <button className="button" onClick={() => cancel.mutate()} disabled={running.cancel_requested}>Cancel</button>}</>
         : <p>{storyLine(capsule, story)}</p>}
     </div>
     {capsule.limitations.length > 0 && <Notice>{capsule.limitations.join('. ')}</Notice>}
     {latest?.state === 'failed' && <Notice tone="danger">{jobNames[latest.kind]} could not finish: {friendlyError(latest.error)}</Notice>}
     {!reduction && !running && replay && replay.outcome !== 'same_failure' && <Notice>{outcomeLabels[replay.outcome]}.</Notice>}
+    {reduction && failedAttempt && !running && failedAttempt.state !== 'failed' && <Notice>The latest search changed nothing. {searchEnded(failedAttempt)} The earlier result is still shown.</Notice>}
     {story.limited && !running && <Notice action={<button className="button" disabled={busy} onClick={() => run.mutate({ kind: 'minimizations', budget: Math.min(1000, Math.max(100, reduction!.attempts * 2)) })}>Try a higher limit</button>}>Check limit reached. These steps do cause the bug, but a shorter example may exist.</Notice>}
     <Hourglass capsule={capsule} story={story} selected={selected.id} technical={technical} autoPlay={demo?.opening(capsule.id)} onSelect={open} />
     <div ref={details} className="details-area">
@@ -151,7 +152,7 @@ function Investigation({ capsule, jobs, status, view, event, navigate, onError }
         <div className="tab-row"><Tabs.List aria-label="Details"><Tabs.Trigger value="timeline">Time map</Tabs.Trigger><Tabs.Trigger value="compare">Compare</Tabs.Trigger><Tabs.Trigger value="ai">AI explanation</Tabs.Trigger><Tabs.Trigger value="history">History</Tabs.Trigger></Tabs.List>
           <label className="developer-toggle"><input type="checkbox" checked={technical} onChange={change => { setTechnical(change.target.checked); try { localStorage.setItem('timeglass.developerView', String(change.target.checked)); } catch { /* Keep the choice for this session. */ } }} />Developer view</label></div>
         {technical && <div className="developer-options">
-          {!demo && <><label>Run checks<select value={execution} disabled={busy} onChange={change => setPlace(change.target.value)}><option value="native">On this computer</option><option value="docker" disabled={!status?.runner_ready}>In Docker{status?.runner_ready ? '' : ' (not available)'}</option></select></label>
+          {!demo && <><label>Run checks<select value={execution} disabled={busy} onChange={change => setPlace(change.target.value)}><option value="native">On this computer</option><option value="docker" disabled={!status?.runner_ready || !(capsule.fixture in exampleNames)}>In Docker{status?.runner_ready ? '' : ' (not available)'}</option></select></label>
           <label>Most checks per search<input type="number" min={6} max={1000} defaultValue={budget} disabled={busy} onBlur={change => { const value = Math.min(1000, Math.max(6, Number(change.target.value) || 100)); change.target.value = String(value); setBudget(value); }} /></label></>}
           <p className="muted small">{capsule.dependencies.length} saved service replies, {capsule.controlled_values.length || 'no'} controlled time or ID values. Recording {capsule.id.slice(0, 8)}, revision {capsule.revision}.</p>
         </div>}
@@ -190,7 +191,7 @@ export function App() {
     <header className="topbar">
       <a className="brand" href="#section=investigations"><svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><path d="M2 2h18M2 22h18M4 2c0 6 5 7 5 10s-5 4-5 10M18 2c0 6-5 7-5 10s5 4 5 10" /></svg>timeglass</a>
       <nav aria-label="Main">{link('investigations', 'Recordings')}{link('setup', 'How it works')}{link('settings', 'Settings')}</nav>
-      <p className="where">{demo ? 'Recorded demo' : status.isError ? 'Not connected' : !status.data ? 'Connecting' : status.data.database_kind === 'sqlite' ? 'Saved on this computer' : 'Saved in PostgreSQL'}</p>
+      <p className="where">{demo ? 'Recorded demo' : status.isError ? 'Not connected' : !status.data ? 'Connecting' : status.data.runner_ready ? 'Checks can run in Docker' : 'Checks run on this computer'}</p>
     </header>
     {demo && <aside className="demo-banner" aria-label="About this demo"><p><strong>Recorded run. Nothing is executing here.</strong> <a href={demo.HOME}>Install Timeglass</a> to run it yourself.</p><p className="muted small">Recorded {date(demo.recorded.recorded_at)} with version {demo.recorded.version}</p>
       {capsuleId && section === 'investigations' && <button className="button" onClick={() => { demo!.restart(capsuleId); void client.invalidateQueries(); }}>Start from the beginning</button>}</aside>}

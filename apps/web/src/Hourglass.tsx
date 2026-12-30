@@ -19,22 +19,23 @@ interface PlacedRow { row: Row; y: number; blocks: Placed[] }
 /** 1 at the plate, 0 at the neck: a full bulb that meets the neck without a kink. */
 const bulb = (t: number) => 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)) ** 1.5);
 
-function layout(capsule: Capsule, rows: Row[], width: number, settled: boolean) {
+/** `rows` are drawn at the places they have among `all`, so the glass keeps its shape while the history plays. */
+function layout(capsule: Capsule, rows: Row[], all: Row[], width: number, settled: boolean) {
   const narrow = width < 620;
   const smallest = narrow ? 62 : 86;
   const largest = 132;
-  const room = Math.max(3, rows.length - (settled ? 1 : 0));
+  const room = Math.max(3, all.length - (settled ? 1 : 0));
   const neckTop = TOP + room * PITCH;
   const neckBottom = neckTop + BLOCK;
   const height = neckBottom + 14 + BULB + PLATE;
-  const last = rows[rows.length - 1];
+  const last = all[all.length - 1];
   const most = width * (narrow ? 0.68 : 0.6);
   const neckCount = settled ? groupSteps(capsule, last.indexes, Math.max(2, Math.floor((most - 24 + GAP) / (smallest + GAP)))).length : 3;
   const neck = Math.min(most, Math.max(width * 0.26, neckCount * ((narrow ? smallest : 104) + GAP) + 24));
   const glass = (y: number) => y <= neckTop - 14 ? neck + (width - neck) * bulb((y - PLATE) / (neckTop - 14 - PLATE))
     : y <= neckBottom + 14 ? neck : neck + (width - neck) * bulb(1 - (y - neckBottom - 14) / BULB);
   const placed = rows.map((row, index): PlacedRow => {
-    const y = settled && rows.length > 1 ? TOP + (index * room * PITCH) / (rows.length - 1) : TOP + index * PITCH;
+    const y = settled && all.length > 1 ? TOP + (index * room * PITCH) / (all.length - 1) : TOP + index * PITCH;
     const available = Math.min(glass(y), glass(y + BLOCK)) - (narrow ? 12 : 28);
     const blocks = groupSteps(capsule, row.indexes, Math.max(2, Math.floor((available + GAP) / (smallest + GAP))));
     const size = Math.min(largest, (available - GAP * (blocks.length - 1)) / blocks.length);
@@ -90,6 +91,8 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
+let autoPlayed = false;
+
 export function Hourglass({ capsule, story, selected, technical, autoPlay = false, onSelect }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -115,7 +118,8 @@ export function Hourglass({ capsule, story, selected, technical, autoPlay = fals
   const source = live ? story.running?.id : story.reductionJob?.id ?? story.failedAttempt?.id;
   useEffect(() => { setPosition(null); setPlaying(false); }, [source, capsule.id]);
   useEffect(() => {
-    if (!autoPlay || !reduction || !trail.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!autoPlay || autoPlayed || !reduction || !trail.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    autoPlayed = true;
     setPosition(0);
     setPlaying(true);
     // Only when a finished reduction first arrives.
@@ -131,14 +135,14 @@ export function Hourglass({ capsule, story, selected, technical, autoPlay = fals
 
   const total = capsule.actions.length;
   const settled = !!reduction && !live;
-  const history = { trail, capsule: reduction?.capsule };
-  const complete = rowsAt(history, total, end);
+  // While a new search runs, the previous result must not appear as its progress.
+  const history = { trail, capsule: live ? undefined : reduction?.capsule };
+  const complete = rowsAt(history, capsule, end);
   // A reduction that removed nothing still has a neck: every step.
   const neckRow: Row = { check: null, indexes: complete[complete.length - 1].indexes, skipped: 0 };
   const finalRows = settled && complete.length === 1 ? [...complete, neckRow] : complete;
-  const shown = settled && atEnd ? finalRows : rowsAt(history, total, at);
-  const { placed: planned, glass, neckTop, neckBottom, height } = layout(capsule, finalRows, Math.max(width, 280), settled);
-  const placed = planned.slice(0, shown.length);
+  const shown = settled && atEnd ? finalRows : rowsAt(history, capsule, at);
+  const { placed, glass, neckTop, neckBottom, height } = layout(capsule, shown, finalRows, Math.max(width, 280), settled);
   const check = trail[at];
   const tried = check && check.stage === 'requests' && check.outcome !== 'same_failure' ? new Set(expand(check.steps)) : null;
   const proof = atEnd && settled ? comparison : undefined;
@@ -196,7 +200,7 @@ export function Hourglass({ capsule, story, selected, technical, autoPlay = fals
       <div className="scrubber-controls">
         <button className="button" onClick={() => { if (playing) { setPlaying(false); return; } if (atEnd) setPosition(0); setPlaying(true); }} disabled={live || trail.length < 2}>{playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}{playing ? 'Pause' : 'Play'}</button>
         <button className="icon-button" aria-label="Previous check" disabled={at === 0} onClick={() => move(at - 1)}><ChevronLeft size={18} /></button>
-        <input type="range" min={0} max={end} value={at} onChange={event => move(Number(event.target.value))} aria-label="Check" aria-valuetext={`Check ${check?.number} of ${trail.length}`} />
+        <input type="range" min={0} max={end} value={at} onChange={event => move(Number(event.target.value))} aria-label="Check" aria-valuetext={`Check ${at + 1} of ${trail.length}`} />
         <button className="icon-button" aria-label="Next check" disabled={atEnd} onClick={() => move(at + 1)}><ChevronRight size={18} /></button>
       </div>
       <p className="explanation" aria-live={playing || live ? 'off' : 'polite'}><strong>Check {at + 1} of {trail.length}{live ? ' so far' : ''}.</strong> {explainCheck({ trail }, total, at)}</p>

@@ -3,7 +3,7 @@ import type { Capsule, Job, RecordedAction, Reduction, Outcome } from './types';
 
 export const humanize = (text: string) => text.replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, value => value.toUpperCase());
 export const outcomeLabels: Record<Outcome, string> = {
-  same_failure: 'The same problem happened again', passed: 'The fix passed this check',
+  same_failure: 'The same problem happened again', passed: 'The bug did not happen',
   different_failure: 'A different problem happened', invalid_scenario: 'This recording cannot be tested yet',
   inconclusive: 'There is not enough evidence to confirm the result',
 };
@@ -20,13 +20,16 @@ export const date = (value: string) => value ? new Date(value).toLocaleString(un
 export const exampleNames: Record<string, string> = {
   'checkout-v1': 'An order was created twice', 'timeout-v1': 'An order was repeated after a timeout', 'inventory-v1': 'More items were reserved than were available',
 };
+const sampleProjects = ['checkout-demo', 'payment-retry', 'inventory-consistency'];
+/** Someone's own recording may name a built-in fixture, so the project must match too. */
+export const isSample = (item: { fixture?: string | null; project: string }) => (item.fixture ?? '') in exampleNames && sampleProjects.includes(item.project);
 export const exampleDescriptions: Record<string, string> = {
   'checkout-v1': 'The shop received the same order update twice and created a duplicate.',
   'timeout-v1': 'A simulated payment service took too long to reply. The app tried again and recorded the order twice.',
   'inventory-v1': 'The shop started with five items. Two reservations of three items each left the stock below zero.',
 };
 export function stepLabel(capsule: Capsule, action: RecordedAction): string {
-  if (!(capsule.fixture in exampleNames)) return `${action.request.method} ${action.request.path}`;
+  if (!isSample(capsule)) return `${action.request.method} ${action.request.path}`;
   const path = action.request.path.split('?')[0];
   if (path === '/health') return 'Check that the app is available';
   if (path === '/audit') return 'Check the final result';
@@ -44,22 +47,24 @@ export function stepLabel(capsule: Capsule, action: RecordedAction): string {
 /** Fits inside a hourglass block. */
 export function shortLabel(capsule: Capsule, action: RecordedAction): string {
   const path = action.request.path.split('?')[0];
-  if (!(capsule.fixture in exampleNames)) return path;
+  if (!isSample(capsule)) return path;
   if (path === '/webhook') return stepLabel(capsule, action).endsWith('again') ? 'Order again' : 'Order';
   if (path === '/reserve') return stepLabel(capsule, action).replace(' items', '');
   return ({ '/health': 'Health', '/audit': 'Final check', '/charge': 'Payment' } as Record<string, string>)[path] ?? path;
+}
+export function searchEnded(attempt: Job): string {
+  if (attempt.state === 'cancelled') return 'You stopped the search, so no shorter version was confirmed.';
+  if (attempt.state === 'failed') return 'The search could not finish, so no shorter version was confirmed.';
+  return (attempt.result as Reduction).reason === 'unstable_baseline'
+    ? 'The bug did not happen every time, so no step could safely be removed.'
+    : 'The shorter version did not bring the bug back when it was checked again.';
 }
 /** The one sentence above the hourglass. Every number comes from a recorded job. */
 export function storyLine(capsule: Capsule, story: Story): string {
   const total = capsule.actions.length;
   const { reduction, comparison, failedAttempt } = story;
-  if (story.state === 'unconfirmed' && failedAttempt) {
-    if (failedAttempt.state === 'cancelled') return 'You stopped the search, so no shorter version was confirmed.';
-    if (failedAttempt.state === 'failed') return 'The search could not finish, so no shorter version was confirmed.';
-    return (failedAttempt.result as Reduction).reason === 'unstable_baseline'
-      ? 'The bug did not happen every time, so no step could safely be removed.'
-      : 'The shorter version did not bring the bug back when it was checked again.';
-  }
+  if (!capsule.complete && !reduction) return `${total} steps were recorded, but some information is missing, so this recording cannot be checked.`;
+  if (story.state === 'unconfirmed' && failedAttempt) return searchEnded(failedAttempt);
   if (!reduction) return story.reproduced ? `The bug came back. Next, find out which of the ${total} steps cause it.` : `${total} steps were recorded. First, check that the bug happens again.`;
   const kept = reduction.reduced_actions;
   const cause = kept === total ? `All ${total} steps are needed to cause this bug.` : `${kept} of ${total} steps are enough to cause this bug.`;
@@ -83,7 +88,7 @@ export function friendlyValue(value: unknown): string {
 }
 export function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  if (/fetch|network|database unavailable/i.test(message)) return 'Timeglass could not connect. Check that the app is running, then try Refresh.';
+  if (/failed to fetch|fetch failed|networkerror|load failed|database unavailable/i.test(message)) return 'Timeglass could not connect. Check that the app is running, then reload this page.';
   if (/provider unavailable/i.test(message)) return 'This AI service is not connected. Check its settings or continue with AI turned off.';
   if (/integrity|invalid capsule|invalid.*json/i.test(message)) return 'This recording could not be opened. Choose a valid Timeglass recording file.';
   if (/rate limit|429/i.test(message)) return 'The AI service has reached its current limit. Try again later; your recording is still saved.';

@@ -18,6 +18,13 @@ from timeglass.worker import run_forever, worker_lock
 DEFAULT_PORT = 8765
 
 
+def answers(port: int) -> bool:
+    """Windows lets us bind 127.0.0.1 over a program that listens on every address."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.2)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
 def pick_socket(port: int | None) -> socket.socket:
     """Bind now, so the printed address is always the one in use."""
     for candidate in range(DEFAULT_PORT, DEFAULT_PORT + 20) if port is None else [port]:
@@ -26,7 +33,10 @@ def pick_socket(port: int | None) -> socket.socket:
         option = getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR)
         sock.setsockopt(socket.SOL_SOCKET, option, 1)
         try:
+            if candidate and answers(candidate):
+                raise OSError("another program answers on this port")
             sock.bind(("127.0.0.1", candidate))
+            sock.listen()  # On Linux, only a listening socket keeps others off the port.
             return sock
         except OSError:
             sock.close()

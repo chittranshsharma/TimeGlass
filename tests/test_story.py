@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -73,7 +74,7 @@ def in_process(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_comparison_and_proof_belong_to_the_latest_reduction(
-    repo: Repository, tmp_path: Path, in_process: None
+    repo: Repository, tmp_path: Path, in_process: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = ArtifactStore(tmp_path / "artifacts")
     with TestClient(create_app(repo, store)) as client:
@@ -108,8 +109,50 @@ async def test_comparison_and_proof_belong_to_the_latest_reduction(
         exported = await run("export-checks", {"source_job": reduction["id"]})
         assert isinstance(exported["result"], dict) and exported["result"]["source_job"] == reduction["id"]
         assert summary() == (3, True)
+        real = worker.execute
+
+        async def broken_fix(capsule: Capsule, **_: object) -> ReplayResult:
+            return await replay(capsule)
+
+        monkeypatch.setattr(worker, "execute", broken_fix)
+        await run("comparisons", {"source_job": reduction["id"]})
+        assert summary() == (3, False), "the latest comparison decides"
+        monkeypatch.setattr(worker, "execute", real)
+        for _ in range(31):
+            repo.cancel(repo.enqueue(capsule_id, "replay", {}))
+        listed = client.get(f"{base}/jobs").json()
+        assert reduction["id"] in [job["id"] for job in listed], "newer checks must not hide the result"
+        assert listed == sorted(listed, key=lambda job: job["created_at"], reverse=True)
         await run("minimizations", {"budget": 90})
         assert summary() == (3, False)
+
+
+async def test_progress_saved_before_an_upgrade_restarts_the_search(
+    repo: Repository, tmp_path: Path, in_process: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = ArtifactStore(tmp_path / "artifacts")
+    capsule = await capture_demo()
+    repo.save_capsule(capsule, store.put(capsule))
+    job_id = repo.enqueue(capsule.id, "minimize", {})
+    calls = 0
+
+    async def stopped(capsule: Capsule, *, fixed: bool = False, **_: object) -> ReplayResult:
+        nonlocal calls
+        calls += 1
+        if calls == 5:
+            raise asyncio.CancelledError
+        return await replay(capsule, fixed=fixed)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker, "execute", stopped)
+        patch.setenv("TIMEGLASS_RUNNER_IMAGE", "timeglass-runner:0.1.0")
+        with pytest.raises(asyncio.CancelledError):
+            await run_one(repo, store)
+    assert repo.job(job_id)["state"] == "queued"
+    assert await run_one(repo, store)
+    job = repo.job(job_id)
+    assert job["state"] == "succeeded", job["error"]
+    assert job["result"]["trail"][0]["number"] == 1 and job["result"]["reduced_actions"] == 3
 
 
 async def test_docker_without_the_runner_image_is_refused(

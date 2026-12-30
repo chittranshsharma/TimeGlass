@@ -24,6 +24,10 @@ Runner = Callable[[Capsule], Awaitable[ReplayResult]]
 Checkpoint = Callable[[dict[str, Any]], Awaitable[None]]
 
 
+class StaleCheckpoint(ValueError):
+    """Saved progress that no longer matches how the checks would run now."""
+
+
 class ReductionState(Contract):
     input_hash: str
     current: Capsule
@@ -117,7 +121,7 @@ async def minimize(
         else ReductionState(input_hash=input_hash, current=capsule.model_copy(deep=True))
     )
     if state.input_hash != input_hash:
-        raise ValueError("checkpoint belongs to a different scenario, budget, or execution context")
+        raise StaleCheckpoint("checkpoint belongs to a different scenario, budget, or execution context")
 
     async def save() -> None:
         if on_checkpoint:

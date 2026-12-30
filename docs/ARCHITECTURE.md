@@ -4,7 +4,7 @@
 
 Python modules under `src/timeglass` implement contracts, SDK, policies/controls, project trust, fixtures, replay, execution, minimization, artifacts, database jobs, exports, AI, CLI and API. `apps/web` is React/TypeScript/Vite with TanStack Query, Radix tabs, Lucide and local fonts. These are not separately deployed microservices. The API serves the production dashboard on one local origin. The wheel includes the built dashboard and the migrations.
 
-`timeglass up` binds its port first, then runs uvicorn in the main thread and one worker in a background thread with its own event loop. Every check is still a separate child process. Stopping cancels the worker task, which kills the running check, so the job resumes from its last checkpoint on the next start.
+`timeglass up` binds its port first, then runs uvicorn in the main thread and one worker in a background thread with its own event loop. Every check is still a separate child process. Stopping cancels the worker task, which kills the running check, so the job resumes from its last checkpoint on the next start. A deliberate stop does not count as one of a job's three attempts; a crash does. If an upgrade changed how checks run, the search starts again instead of mixing results.
 
 ## Evidence is not machine execution recording
 

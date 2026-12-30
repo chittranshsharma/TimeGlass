@@ -1,5 +1,6 @@
 """Metadata and leased job ownership in SQLite (default) or PostgreSQL. No hosted service required."""
 
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -164,11 +165,14 @@ def open_repository(url: str | None = None) -> "Repository":
     repository = Repository(url)
     if path is not None:
         with FileLock(f"{path}.migrate.lock", timeout=30):
-            raw = repository.engine.raw_connection()
             try:
-                raw.cursor().execute("PRAGMA journal_mode = WAL")
-            finally:
-                raw.close()
+                raw = repository.engine.raw_connection()
+                try:
+                    raw.cursor().execute("PRAGMA journal_mode = WAL")
+                finally:
+                    raw.close()
+            except sqlite3.DatabaseError as exc:
+                raise ValueError(f"cannot open {path}: {exc}") from exc
             migrate(url)
     return repository
 
@@ -290,8 +294,8 @@ class Repository:
         for job_id, capsule_id, kind, reason, actions, source, broken, fixed in rows:
             if kind == "minimize" and reason not in UNCONFIRMED:
                 latest[capsule_id] = (job_id, actions)
-            elif kind == "compare" and (broken, fixed) == ("same_failure", "passed"):
-                compared.add(source)
+            elif kind == "compare":  # Oldest first, so the latest comparison decides.
+                (compared.add if (broken, fixed) == ("same_failure", "passed") else compared.discard)(source)
             elif kind == "verify_export" and source:
                 exported.add(source)
         return {
@@ -356,6 +360,15 @@ class Repository:
         with Session(self.engine) as session, session.begin():
             session.execute(
                 update(Job).where(Job.state == "running").values(lease_until=now() - timedelta(seconds=1))
+            )
+
+    def release(self, job_id: str, token: str) -> None:
+        """Give an unfinished job back, with its checkpoint and without counting this attempt."""
+        with Session(self.engine) as session, session.begin():
+            session.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.lease_token == token, Job.state == "running")
+                .values(state="queued", attempts=Job.attempts - 1, lease_token=None, lease_until=None)
             )
 
     def heartbeat(self, job_id: str, token: str) -> bool:
@@ -443,7 +456,19 @@ class Repository:
                 .order_by(Job.created_at.desc())
                 .limit(limit)
             ).all()
-        return [self.job(job_id) for job_id in ids]
+            # The current result must stay visible however many checks were run after it.
+            usable = or_(Job.kind != "minimize", Job.result["reason"].as_string().not_in(UNCONFIRMED))
+            kept = [
+                session.scalar(
+                    select(Job.id)
+                    .where(Job.capsule_id == capsule_id, Job.kind == kind, Job.state == "succeeded", usable)
+                    .order_by(Job.created_at.desc())
+                    .limit(1)
+                )
+                for kind in ("minimize", "compare", "verify_export")
+            ]
+        found = [self.job(job_id) for job_id in dict.fromkeys([*ids, *filter(None, kept)])]
+        return sorted(found, key=lambda job: str(job["created_at"]), reverse=True)
 
     def save_checkpoint(self, job_id: str, token: str, checkpoint: dict[str, Any]) -> None:
         with Session(self.engine) as session, session.begin():

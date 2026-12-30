@@ -62,6 +62,32 @@ def test_running_job_is_claimable_at_once_after_release(tmp_path: Path) -> None:
     repository.engine.dispose()
 
 
+def test_a_deliberate_stop_never_uses_up_attempts(tmp_path: Path) -> None:
+    repository = open_repository(f"sqlite:///{(tmp_path / 'tg.db').as_posix()}")
+    capsule = asyncio.run(capture_demo())
+    repository.save_capsule(capsule, "0" * 64)
+    job_id = repository.enqueue(capsule.id, "replay", {})
+    for _ in range(4):
+        claim = repository.claim()
+        assert claim is not None
+        repository.release(job_id, "someone else's token")
+        assert repository.job(job_id)["state"] == "running"
+        repository.release(job_id, claim["lease_token"])
+    assert (repository.job(job_id)["state"], repository.job(job_id)["attempts"]) == ("queued", 0)
+    # Crashes still count, so a job that kills its worker cannot loop forever.
+    for _ in range(3):
+        assert repository.claim() is not None
+        repository.release_running()
+    assert repository.claim() is None and repository.job(job_id)["state"] == "failed"
+    repository.engine.dispose()
+
+
+def test_a_file_that_is_not_a_database_is_explained(tmp_path: Path) -> None:
+    (tmp_path / "tg.db").write_bytes(b"not a database, but long enough to be read as one" * 40)
+    with pytest.raises(ValueError, match="cannot open"):
+        open_repository(f"sqlite:///{(tmp_path / 'tg.db').as_posix()}")
+
+
 def test_defaults_follow_home_and_overrides(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for name in ("TIMEGLASS_DATABASE_URL", "TIMEGLASS_DATA_DIR", "TIMEGLASS_ENV_FILE", "GROQ_API_KEY"):
         monkeypatch.setenv(name, "")

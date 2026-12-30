@@ -22,11 +22,11 @@ Updated: 31 December 2026. A phase is complete only when its stated acceptance g
 
 Observed on 30 and 31 December 2026, on a Windows 11 laptop without Docker, PostgreSQL or a global pnpm:
 
-- **81 pytest tests passed; 15 PostgreSQL variants were skipped** because no PostgreSQL is installed. The repository, API and worker tests now also run on SQLite. Ruff and strict mypy passed (25 source modules). 11 dashboard logic tests, type-check and both builds passed.
+- **85 pytest tests passed; 18 PostgreSQL variants were skipped** because no PostgreSQL is installed. The repository, API and worker tests now also run on SQLite. Ruff and strict mypy passed (25 source modules). 12 dashboard logic tests, type-check and both builds passed.
 - `scripts/verify_wheel.py` built the wheel, installed it in a clean environment, started `timeglass up` (ready after 4.5 s in that run), completed capture, replay, reduction, both-version check and verified export, and stopped cleanly.
-- A real `up` process was interrupted during a reduction: no child process was left, a second `up` on the same data was refused, and the job resumed after a restart without waiting for its old lease.
+- A real `up` process was interrupted during a reduction: no child process was left, a second `up` on the same data was refused, and the job resumed after a restart without waiting for its old lease or using up one of its attempts.
 - Four processes competing for one SQLite job produced exactly one claim.
-- In Chromium, all three samples were shortened and compared in the real app, and the duplicate-order sample was completed to a checked test. A 303-step recording was shortened to 3 steps in 17 checks and displayed at 390 px without sideways scrolling. The check-limit and cancelled states, keyboard use, reduced motion and old `view=reduction` and `event=` links were checked.
+- In Chromium, all three samples were shortened and compared in the real app, and the duplicate-order sample was completed to a checked test. A 303-step recording was shortened to 3 steps in 17 checks and displayed at 390 px without sideways scrolling. At each of those 17 checks, the rows on screen matched the saved history. The check-limit and cancelled states, keyboard use, reduced motion and old `view=reduction` and `event=` links were checked.
 - The static demo was served from a subfolder by a plain file server and completed the story without any API request.
 
 **Not run for 0.2.0:** PostgreSQL tests, Docker checks, Compose, and every GitHub Actions job, including the new Windows and Ubuntu wheel check.

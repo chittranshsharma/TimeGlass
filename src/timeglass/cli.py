@@ -20,7 +20,7 @@ from timeglass.minimize import minimize
 from timeglass.models import Capsule
 from timeglass.projects import registry_path
 from timeglass.replay import replay
-from timeglass.settings import data_dir, database_url, home_dir, load_local_env
+from timeglass.settings import data_dir, database_url, env_files, load_local_env
 from timeglass.storage import ArtifactStore, load_capsule
 from timeglass.worker import run_forever, run_one, worker_lock
 
@@ -49,14 +49,16 @@ def doctor() -> None:
             "database_file": str(sqlite_path(database_url()) or "not a file"),
             "artifacts": str(data_dir().resolve()),
             "trusted_projects": str(registry_path()),
-            "env_files": [str(path) for path in (Path(".env").resolve(), home_dir() / ".env") if path.is_file()],
+            "env_files": [str(path) for path in env_files() if path.is_file()],
             "ai_required": False,
         }
     )
     try:
         print({"database_healthy": open_repository().healthy()})
     except Exception as exc:
-        print({"database_healthy": False, "error_type": type(exc).__name__})
+        # Our own messages are safe to print; a driver's message may contain the connection details.
+        detail = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
+        print({"database_healthy": False, "error": detail})
         raise typer.Exit(1) from None
 
 

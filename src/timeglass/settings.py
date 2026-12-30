@@ -10,13 +10,17 @@ def home_dir() -> Path:
     return Path(os.environ.get("TIMEGLASS_HOME") or Path.home() / ".timeglass").resolve()
 
 
+def env_files() -> list[Path]:
+    """Settings files, the winning one first."""
+    if configured := os.environ.get("TIMEGLASS_ENV_FILE"):
+        return [Path(configured).resolve()]
+    return [Path(".env").resolve(), home_dir() / ".env"]
+
+
 def load_local_env() -> None:
     """Load credentials without logging them. The current folder wins over the home folder."""
-    if configured := os.environ.get("TIMEGLASS_ENV_FILE"):
-        load_dotenv(Path(configured), override=False)
-        return
-    load_dotenv(Path(".env"), override=False)
-    load_dotenv(home_dir() / ".env", override=False)
+    for path in env_files():
+        load_dotenv(path, override=False)
 
 
 def database_url() -> str:

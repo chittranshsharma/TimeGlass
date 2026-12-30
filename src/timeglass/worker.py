@@ -20,7 +20,7 @@ from timeglass.execution import (
     runner_image,
 )
 from timeglass.export import export_pytest
-from timeglass.minimize import minimize
+from timeglass.minimize import StaleCheckpoint, minimize
 from timeglass.models import UNCONFIRMED, Capsule, ReplayResult, digest
 from timeglass.storage import ArtifactStore
 from timeglass.verification import verify_export
@@ -100,12 +100,13 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
         if claim["kind"] == "replay":
             result = (await runner(capsule, fixed=bool(config.get("fixed", False)))).model_dump()
         elif claim["kind"] == "minimize":
-            result = (
-                await minimize(
+
+            async def shorten(saved: dict[str, Any] | None) -> dict[str, Any]:
+                reduction = await minimize(
                     capsule,
                     budget=int(config.get("budget", 100)),
                     runner=runner,
-                    checkpoint=claim.get("checkpoint"),
+                    checkpoint=saved,
                     on_checkpoint=checkpoint,
                     simplify_payloads=bool(config.get("simplify_payloads", True)),
                     context=digest(
@@ -116,7 +117,14 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
                         }
                     ),
                 )
-            ).model_dump()
+                return reduction.model_dump()
+
+            try:
+                result = await shorten(claim.get("checkpoint"))
+            except StaleCheckpoint:
+                # For example, the search was interrupted before an upgrade changed the runner image.
+                logger.warning("saved progress for job %s no longer applies; starting its search again", job_id)
+                result = await shorten(None)
             result["execution"] = mode
         elif claim["kind"] == "compare":
             source_job = str(config["source_job"])
@@ -175,6 +183,10 @@ async def run_one(repo: Repository, store: ArtifactStore) -> bool:
         else:
             raise ValueError("unknown job kind")
         repo.finish(job_id, token, result=result)
+    except asyncio.CancelledError:
+        # The worker is being stopped on purpose, which must not use up one of the job's attempts.
+        repo.release(job_id, token)
+        raise
     except ExecutionCancelled:
         repo.finish(job_id, token)
     except LeaseLost:
