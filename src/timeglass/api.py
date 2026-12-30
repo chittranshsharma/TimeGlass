@@ -17,12 +17,22 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from timeglass import __version__
 from timeglass.ai import AISettings, AIUnavailable, Explainer
 from timeglass.database import Repository, open_repository
 from timeglass.demo import capture_demo
-from timeglass.execution import docker_path, docker_ready
+from timeglass.execution import docker_path, docker_ready, runner_ready
 from timeglass.export import export_pytest
-from timeglass.models import Action, Capsule, Contract, ControlledValue, Dependency, Predicate, digest
+from timeglass.models import (
+    UNCONFIRMED,
+    Action,
+    Capsule,
+    Contract,
+    ControlledValue,
+    Dependency,
+    Predicate,
+    digest,
+)
 from timeglass.policy import CapturePolicy
 from timeglass.sdk import ASGIApp, ASGIMessage, Receive, Send
 from timeglass.settings import data_dir, load_local_env
@@ -81,6 +91,11 @@ class RunConfig(Contract):
     simplify_payloads: bool = True
 
 
+class CompareConfig(Contract):
+    source_job: str = Field(max_length=80)
+    execution: Literal["native", "docker"] = "native"
+
+
 class CaptureStart(Contract):
     project: str = Field(min_length=1, max_length=120)
     revision: str = Field(max_length=200)
@@ -107,7 +122,7 @@ class CollectionConfig(Contract):
 
 def create_app(repo: Repository | None = None, store: ArtifactStore | None = None) -> FastAPI:
     load_local_env()
-    application = FastAPI(title="Timeglass", version="0.1.0")
+    application = FastAPI(title="Timeglass", version=__version__)
     application.add_middleware(LocalBoundary)
     artifact_store = store or ArtifactStore(data_dir())
     database = repo or open_repository()
@@ -134,6 +149,28 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
         database.save_capsule(capsule, checksum)
         return {"id": capsule.id, "checksum": checksum}
 
+    async def require_runner(execution: str) -> None:
+        if execution != "docker":
+            return
+        if not await docker_ready():
+            raise HTTPException(
+                409, "Docker engine is not running. Start it or explicitly choose native execution."
+            )
+        if not await runner_ready():
+            raise HTTPException(
+                409, "The Timeglass runner image is not on this computer. Build it, or choose native execution."
+            )
+
+    def require_reduction(job_id: str, capsule_id: str) -> None:
+        source = database.job(job_id)
+        if (
+            source["capsule_id"] != capsule_id
+            or source["kind"] != "minimize"
+            or source["state"] != "succeeded"
+            or source["result"]["reason"] in UNCONFIRMED
+        ):
+            raise HTTPException(409, "a confirmed shorter example is required")
+
     def load(capsule_id: str) -> Capsule:
         return artifact_store.get(database.checksum(capsule_id))
 
@@ -154,10 +191,12 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
     @application.get("/api/v1/status")
     async def status() -> dict[str, Any]:
         return {
-            "version": "0.1.0",
+            "version": __version__,
             "database": database.healthy(),
+            "database_kind": database.dialect,
             "docker_installed": docker_path() is not None,
             "docker_ready": await docker_ready(),
+            "runner_ready": await runner_ready(),
             "groq_configured": bool(os.environ.get("GROQ_API_KEY")),
             "ai_required": False,
             "storage": artifact_store.stats(),
@@ -242,19 +281,20 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
 
     @application.post("/api/v1/capsules/{capsule_id}/replays", status_code=202)
     async def schedule_replay(capsule_id: str, config: RunConfig) -> dict[str, str]:
-        if config.execution == "docker" and not await docker_ready():
-            raise HTTPException(
-                409, "Docker engine is not running. Start it or explicitly choose native execution."
-            )
+        await require_runner(config.execution)
         return {"job_id": database.enqueue(capsule_id, "replay", config.model_dump())}
 
     @application.post("/api/v1/capsules/{capsule_id}/minimizations", status_code=202)
     async def schedule_minimize(capsule_id: str, config: RunConfig) -> dict[str, str]:
-        if config.execution == "docker" and not await docker_ready():
-            raise HTTPException(
-                409, "Docker engine is not running. Start it or explicitly choose native execution."
-            )
+        await require_runner(config.execution)
         return {"job_id": database.enqueue(capsule_id, "minimize", config.model_dump())}
+
+    @application.post("/api/v1/capsules/{capsule_id}/comparisons", status_code=202)
+    async def schedule_compare(capsule_id: str, config: CompareConfig) -> dict[str, str]:
+        """Run the shortened steps against the broken version, then the fixed one."""
+        require_reduction(config.source_job, capsule_id)
+        await require_runner(config.execution)
+        return {"job_id": database.enqueue(capsule_id, "compare", config.model_dump())}
 
     @application.get("/api/v1/jobs/{job_id}")
     def job(job_id: str) -> dict[str, Any]:
@@ -299,7 +339,7 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
         if (
             record["kind"] != "minimize"
             or record["state"] != "succeeded"
-            or record["result"]["reason"] in {"unstable_baseline", "validation_failed"}
+            or record["result"]["reason"] in UNCONFIRMED
         ):
             raise HTTPException(409, "job does not have a verified reduced capsule")
         capsule = Capsule.model_validate(record["result"]["capsule"])
@@ -314,7 +354,7 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
         if (
             record["kind"] != "minimize"
             or record["state"] != "succeeded"
-            or record["result"]["reason"] in {"unstable_baseline", "validation_failed"}
+            or record["result"]["reason"] in UNCONFIRMED
         ):
             raise HTTPException(409, "job does not have a verified reduced capsule")
         capsule = Capsule.model_validate(record["result"]["capsule"])
@@ -333,9 +373,7 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
     def schedule_export_check(capsule_id: str, config: dict[str, str] | None = None) -> dict[str, str]:
         source_job = (config or {}).get("source_job")
         if source_job:
-            source = database.job(source_job)
-            if source["capsule_id"] != capsule_id or source["kind"] != "minimize" or source["state"] != "succeeded":
-                raise HTTPException(409, "a completed shorter example is required")
+            require_reduction(source_job, capsule_id)
         return {"job_id": database.enqueue(capsule_id, "verify_export", {"source_job": source_job} if source_job else {})}
 
     @application.get("/api/v1/capsules/{capsule_id}/export")

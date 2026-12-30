@@ -37,7 +37,7 @@ async def main() -> None:
         for lease, scope in (("expired", workspace_scope()), ("current", workspace_scope()), ("expired", "other-workspace")):
             name = "tg-run-" + identifier()
             names.append(name)
-            command = docker_command(executable, name, "timeglass-runner:0.1.0", owner=(job_id, lease))
+            command = docker_command(executable, name, "timeglass-runner:0.2.0", owner=(job_id, lease))
             command[command.index("-i")] = "-d"
             command[command.index(f"timeglass.workspace={workspace_scope()}")] = f"timeglass.workspace={scope}"
             command[-4:] = ["python", "-c", "import time; time.sleep(30)"]

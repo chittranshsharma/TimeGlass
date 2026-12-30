@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from timeglass import __version__
 from timeglass.controls import controlled_now, controlled_uuid
 from timeglass.fixtures import CheckoutState, MemoryState
 from timeglass.models import Capsule, Predicate
@@ -158,5 +159,5 @@ async def capture_demo(defect: Literal["duplicate", "timeout", "inventory"] = "d
         controlled_values=recorder.controlled_values,
         controls_enabled=True,
         captured_at=datetime.now(UTC).isoformat(),
-        runtime={"python": platform.python_version(), "sdk": "0.1.0", "fixture_adapter": "1"},
+        runtime={"python": platform.python_version(), "sdk": __version__, "fixture_adapter": "1"},
     )

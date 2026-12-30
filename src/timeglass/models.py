@@ -161,6 +161,24 @@ class ReplayResult(Contract):
     duration_ms: float = 0
     controlled_inputs: list[str] = Field(default_factory=list)
     differences: list[dict[str, Any]] = Field(default_factory=list)
+    # Step ID to the recorded replies it consumed, in recorded order.
+    used: dict[str, list[str]] = Field(default_factory=dict)
+
+
+Reason = Literal["locally_reduced", "budget_exhausted", "unstable_baseline", "validation_failed"]
+UNCONFIRMED: frozenset[Reason] = frozenset({"unstable_baseline", "validation_failed"})
+
+
+class Check(Contract):
+    """One observed reduction check. A check interrupted by a crash leaves a gap in the numbers."""
+
+    number: int
+    stage: Literal["baseline", "requests", "payload", "final"]
+    # Inclusive index ranges into the original recording; compact even for 1,000 steps.
+    steps: list[tuple[int, int]]
+    bytes: int
+    outcome: Outcome
+    ms: float
 
 
 class Reduction(Contract):
@@ -168,8 +186,9 @@ class Reduction(Contract):
     attempts: int
     original_actions: int
     reduced_actions: int
-    reason: Literal["locally_reduced", "budget_exhausted", "unstable_baseline", "validation_failed"]
+    reason: Reason
     checks: list[Outcome]
+    trail: list[Check] = Field(default_factory=list)
     original_bytes: int = 0
     reduced_bytes: int = 0
 

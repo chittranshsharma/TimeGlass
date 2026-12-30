@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
 
+from timeglass import __version__
 from timeglass.models import Capsule, ReplayResult, canonical, identifier
 
 Control = Callable[[], Awaitable[bool]]
@@ -37,25 +38,33 @@ def docker_path() -> str | None:
     return str(candidate) if candidate.is_file() else None
 
 
-async def docker_ready() -> bool:
+def runner_image() -> str:
+    # The tag follows the replay contract; an older image would drop newer result fields.
+    return os.environ.get("TIMEGLASS_RUNNER_IMAGE") or f"timeglass-runner:{__version__}"
+
+
+async def _docker_succeeds(*args: str) -> bool:
     executable = docker_path()
     if not executable:
         return False
     process = await asyncio.create_subprocess_exec(
-        executable,
-        "info",
-        "--format",
-        "{{.ServerVersion}}",
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
+        executable, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL
     )
     try:
-        await asyncio.wait_for(process.communicate(), timeout=4)
-        return process.returncode == 0
+        return await asyncio.wait_for(process.wait(), timeout=4) == 0
     except TimeoutError:
         process.kill()
         await process.wait()
         return False
+
+
+async def docker_ready() -> bool:
+    return await _docker_succeeds("info", "--format", "{{.ServerVersion}}")
+
+
+async def runner_ready() -> bool:
+    """The engine responds and already holds the matching image. Timeglass never pulls one."""
+    return await _docker_succeeds("image", "inspect", runner_image())
 
 
 def workspace_scope() -> str:
@@ -70,6 +79,8 @@ def docker_command(executable: str, name: str, image: str, *, owner: tuple[str, 
         executable,
         "run",
         "--rm",
+        "--pull",
+        "never",
         "-i",
         "--name",
         name,
@@ -185,7 +196,7 @@ async def execute(
             "custom projects require a verified project-specific Docker image; native trusted adapters are available"
         )
     command = (
-        docker_command(executable, name, os.environ.get("TIMEGLASS_RUNNER_IMAGE", "timeglass-runner:0.1.0"), owner=owner)
+        docker_command(executable, name, runner_image(), owner=owner)
         if executable
         else [sys.executable, "-m", "timeglass.execution", "--child"]
     )

@@ -48,7 +48,7 @@
 **Files:** Modify `models.py`, `minimize.py`, `replay.py`, `worker.py`, `api.py`, `execution.py`, `database.py`. Test: `tests/test_story.py`.
 
 **Interfaces produced:**
-- `models.Check(number: int, stage: str, steps: list[tuple[int, int]], bytes: int, outcome: Outcome, accepted: bool, ms: float)`; `steps` are inclusive index ranges into the original recording. `Reduction.trail: list[Check] = []`; also exposed as `job["progress"]["trail"]` while running.
+- `models.Check(number: int, stage: str, steps: list[tuple[int, int]], bytes: int, outcome: Outcome, ms: float)`; `steps` are inclusive index ranges into the original recording. `Reduction.trail: list[Check] = []`; also exposed as `job["progress"]["trail"]` while running.
 - `ReplayResult.used: dict[str, list[str]] = {}` (step ID to recorded reply IDs).
 - `POST /api/v1/capsules/{id}/comparisons` body `{source_job, execution}` queues job kind `compare`; result `{source_job, broken: ReplayResult, fixed: ReplayResult, execution}`. `verify_export` results gain `source_job`.
 - Capsule summaries gain `reduced_actions: int | None` and `proven: bool`, both about the latest usable reduction.

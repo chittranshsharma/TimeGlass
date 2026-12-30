@@ -1,17 +1,27 @@
 """Resumable reduction with explicit prerequisites and failure identity."""
 
 import copy
+import time
 from collections.abc import Awaitable, Callable, Iterator
 from typing import Any, Literal
 
 from pydantic import Field
 
-from timeglass.models import Capsule, Contract, Outcome, Reduction, ReplayResult, canonical, digest
+from timeglass.models import (
+    Capsule,
+    Check,
+    Contract,
+    Outcome,
+    Reason,
+    Reduction,
+    ReplayResult,
+    canonical,
+    digest,
+)
 from timeglass.replay import replay
 
 Runner = Callable[[Capsule], Awaitable[ReplayResult]]
 Checkpoint = Callable[[dict[str, Any]], Awaitable[None]]
-Reason = Literal["locally_reduced", "budget_exhausted", "unstable_baseline", "validation_failed"]
 
 
 class ReductionState(Contract):
@@ -19,12 +29,27 @@ class ReductionState(Contract):
     current: Capsule
     attempts: int = 0
     checks: list[Outcome] = Field(default_factory=list)
+    trail: list[Check] = Field(default_factory=list)
     cache: dict[str, Outcome] = Field(default_factory=dict)
     baseline: list[Outcome] = Field(default_factory=list)
     final: list[Outcome] = Field(default_factory=list)
     stage: Literal["baseline", "requests", "payload", "final", "done"] = "baseline"
     granularity: int = 2
     reason: Reason = "locally_reduced"
+
+
+def body_bytes(value: Capsule) -> int:
+    return len(canonical([action.request.model_dump() for action in value.actions]).encode())
+
+
+def index_ranges(indexes: list[int]) -> list[tuple[int, int]]:
+    ranges: list[tuple[int, int]] = []
+    for index in indexes:
+        if ranges and ranges[-1][1] == index - 1:
+            ranges[-1] = (ranges[-1][0], index)
+        else:
+            ranges.append((index, index))
+    return ranges
 
 
 def candidate(capsule: Capsule, keep: set[str]) -> Capsule | None:
@@ -98,12 +123,26 @@ async def minimize(
         if on_checkpoint:
             await on_checkpoint(state.model_dump())
 
+    positions = {action.id: index for index, action in enumerate(capsule.actions)}
+
     async def evaluate(trial: Capsule) -> Outcome:
+        assert state.stage != "done"
         # Reserve attempts before execution so a crashed worker cannot reset the budget.
         state.attempts += 1
         await save()
+        started = time.perf_counter()
         result = await runner(trial)
         state.checks.append(result.outcome)
+        state.trail.append(
+            Check(
+                number=state.attempts,
+                stage=state.stage,
+                steps=index_ranges([positions[action.id] for action in trial.actions]),
+                bytes=body_bytes(trial),
+                outcome=result.outcome,
+                ms=(time.perf_counter() - started) * 1000,
+            )
+        )
         return result.outcome
 
     if state.stage == "baseline":
@@ -182,9 +221,6 @@ async def minimize(
         state.stage = "done"
         await save()
 
-    def body_bytes(value: Capsule) -> int:
-        return len(canonical([action.request.model_dump() for action in value.actions]).encode())
-
     return Reduction(
         capsule=state.current,
         attempts=state.attempts,
@@ -192,6 +228,7 @@ async def minimize(
         reduced_actions=len(state.current.actions),
         reason=state.reason,
         checks=state.checks,
+        trail=state.trail,
         original_bytes=body_bytes(capsule),
         reduced_bytes=body_bytes(state.current),
     )

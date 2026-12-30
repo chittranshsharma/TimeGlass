@@ -108,6 +108,9 @@ async def replay(
             result.diagnostics.append("unused controlled input values")
         result.duration_ms = (time.perf_counter() - started) * 1000
         result.controlled_inputs = sorted({value.kind for value in tape.values})
+        for dependency in capsule.dependencies:
+            if dependency.id in transport.consumed:
+                result.used.setdefault(dependency.scope, []).append(dependency.id)
         for action in capsule.actions:
             observed = result.responses.get(action.id)
             if observed and observed != action.response:

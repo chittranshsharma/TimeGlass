@@ -26,7 +26,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection, Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-from timeglass.models import Capsule, canonical, digest, identifier
+from timeglass.models import UNCONFIRMED, Capsule, canonical, digest, identifier
 from timeglass.settings import database_url
 
 SCHEMA_REVISION = "0003"
@@ -245,6 +245,7 @@ class Repository:
             rows = session.scalars(
                 statement.order_by(CapsuleRecord.created_at.desc()).limit(limit).offset(offset)
             ).all()
+            progress = self._progress(session, [row.id for row in rows])
             return [
                 {
                     "id": row.id,
@@ -255,12 +256,51 @@ class Repository:
                     "fixture": row.fixture,
                     "complete": row.complete,
                     "failure_signature": row.failure_signature,
+                    "reduced_actions": progress.get(row.id, (None, False))[0],
+                    "proven": progress.get(row.id, (None, False))[1],
                 }
                 for row in rows
             ]
 
+    @staticmethod
+    def _progress(session: Session, capsule_ids: list[str]) -> dict[str, tuple[int, bool]]:
+        """Latest usable reduction per recording, and whether that exact reduction was proven."""
+        result = Job.result
+        rows: Any = session.execute(
+            select(
+                Job.id,
+                Job.capsule_id,
+                Job.kind,
+                result["reason"].as_string(),
+                result["reduced_actions"].as_integer(),
+                result["source_job"].as_string(),
+                result["broken"]["outcome"].as_string(),
+                result["fixed"]["outcome"].as_string(),
+            )
+            .where(
+                Job.capsule_id.in_(capsule_ids),
+                Job.state == "succeeded",
+                Job.kind.in_(("minimize", "compare", "verify_export")),
+            )
+            .order_by(Job.created_at)
+        ).all()
+        latest: dict[str, tuple[str, int]] = {}
+        compared: set[str] = set()
+        exported: set[str] = set()
+        for job_id, capsule_id, kind, reason, actions, source, broken, fixed in rows:
+            if kind == "minimize" and reason not in UNCONFIRMED:
+                latest[capsule_id] = (job_id, actions)
+            elif kind == "compare" and (broken, fixed) == ("same_failure", "passed"):
+                compared.add(source)
+            elif kind == "verify_export" and source:
+                exported.add(source)
+        return {
+            capsule_id: (actions, job_id in compared and job_id in exported)
+            for capsule_id, (job_id, actions) in latest.items()
+        }
+
     def enqueue(
-        self, capsule_id: str, kind: Literal["replay", "minimize", "explain", "verify_export"], config: dict[str, Any]
+        self, capsule_id: str, kind: Literal["replay", "minimize", "compare", "explain", "verify_export"], config: dict[str, Any]
     ) -> str:
         self.checksum(capsule_id)
         with Session(self.engine) as session, session.begin():
@@ -390,6 +430,8 @@ class Repository:
                     key: value
                     for key, value in (job.checkpoint or {}).items()
                     if key in {"attempts", "stage", "reason", "baseline", "final", "current_actions"}
+                    # A finished result carries its own trail; do not send it twice.
+                    or (key == "trail" and job.result is None)
                 },
             }
 

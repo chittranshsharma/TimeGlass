@@ -65,7 +65,7 @@ async def test_native_subprocess_replay_and_cancellation() -> None:
 
 
 def test_docker_command_is_resource_bounded_and_has_no_host_mounts() -> None:
-    command = docker_command("docker", "tg-run-test", "timeglass-runner:0.1.0")
+    command = docker_command("docker", "tg-run-test", "timeglass-runner:0.2.0")
     assert command[command.index("--network") + 1] == "none"
     assert "--read-only" in command
     assert "--memory" in command and "--pids-limit" in command
