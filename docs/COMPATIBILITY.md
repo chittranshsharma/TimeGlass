@@ -20,6 +20,6 @@
 | AI | Explicit off/Groq/Ollama, schema/evidence checks, discovery, persistent queued cache, bounded429 retry | Groq live verified; Ollama HTTP contract only; local model must support schema |
 | Storage | Atomic SHA256 artifacts, 8MiB decompression bound, quota/lock, reference-safe dry-run GC | No remote store; no automated deletion of referenced capsules |
 
-Tested with 0.2.0: Windows 11, Python 3.12, Node 24.16.0, pnpm 11.25.0, SQLite and Chromium. Tested with 0.1.0 only: PostgreSQL 17.6, Docker Engine 29.9.1 and a local Compose stack. Exact application dependencies are in `uv.lock` and `pnpm-lock.yaml`. The wheel was installed and used in a clean environment on Windows; CI is configured to repeat that on Windows and Ubuntu but has not run for 0.2.0. Other browsers remain unverified.
+Tested with 0.2.0: Windows 11, Python 3.12, Node 24.16.0, pnpm 11.25.0, SQLite, PostgreSQL 17.6 (on Ubuntu in CI) and Chromium. Tested with 0.1.0 only: Docker Engine 29.9.1 and a local Compose stack. Exact application dependencies are in `uv.lock` and `pnpm-lock.yaml`. The wheel was installed and used in clean environments on Windows and Ubuntu. Other browsers remain unverified.
 
 Imports are data-only and never register executable factories. Registry/source paths are trusted configuration. Code is not safe merely because it runs inside Docker. Local API is unauthenticated and must stay loopback-only.
