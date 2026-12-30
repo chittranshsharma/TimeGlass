@@ -38,9 +38,10 @@ export function storyOf(jobs: Job[]): Story {
   const shrinking = running?.kind === 'minimize';
   const failedAttempt = !usable && !shrinking ? attempts[0] : undefined;
   const shown = shrinking ? running : usable ?? failedAttempt;
+  const trail = (shown?.result as Reduction | null)?.trail ?? shown?.progress.trail ?? [];
   return {
-    running, reproduced, comparison, verifiedExport, failedAttempt, reductionJob: usable, reduction,
-    trail: (shown?.result as Reduction | null)?.trail ?? shown?.progress.trail ?? [],
+    // A search only starts leaving steps out once the full recording has failed the same way repeatedly.
+    running, reproduced: reproduced || trail.some(check => check.stage !== 'baseline'), comparison, verifiedExport, failedAttempt, reductionJob: usable, reduction, trail,
     limited: reduction?.reason === 'budget_exhausted',
     state: shrinking ? 'shrinking' : failedAttempt ? 'unconfirmed' : !usable ? 'recorded' : proves(comparison) && verifiedExport ? 'proven' : 'shrunk',
   };

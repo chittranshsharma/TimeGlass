@@ -109,6 +109,7 @@ test('unconfirmed, cancelled and running reductions are told apart', () => {
   assert.equal(storyOf([failed, reduced]).reductionJob?.id, 'r1');
   const cancelled = job('r4', 'minimize', null, 'cancelled', { trail: reduction.trail?.slice(0, 4) });
   assert.deepEqual([storyOf([cancelled]).state, storyOf([cancelled]).trail.length], ['unconfirmed', 4]);
+  assert.equal(nextStep(capsule, storyOf([cancelled])), 'minimize');
   const running = job('r5', 'minimize', null, 'running', { trail: reduction.trail?.slice(0, 5) });
   assert.deepEqual([storyOf([running, reduced]).state, storyOf([running, reduced]).trail.length], ['shrinking', 5]);
   assert.equal(storyOf([job('r6', 'minimize', { ...reduction, reason: 'budget_exhausted' })]).limited, true);
