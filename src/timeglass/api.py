@@ -120,6 +120,10 @@ class CollectionConfig(Contract):
     dry_run: bool = True
 
 
+def dashboard_dir() -> Path:
+    return Path(os.environ.get("TIMEGLASS_WEB_DIR") or Path(__file__).resolve().parent / "web")
+
+
 def create_app(repo: Repository | None = None, store: ArtifactStore | None = None) -> FastAPI:
     load_local_env()
     application = FastAPI(title="Timeglass", version=__version__)
@@ -413,9 +417,7 @@ def create_app(repo: Repository | None = None, store: ArtifactStore | None = Non
         except (AIUnavailable, httpx.HTTPError, ValueError) as exc:
             raise HTTPException(422, "provider unavailable") from exc
 
-    dashboard = Path(
-        os.environ.get("TIMEGLASS_WEB_DIR", str(Path(__file__).resolve().parents[2] / "apps/web/dist"))
-    )
+    dashboard = dashboard_dir()
     if (dashboard / "assets").is_dir():
         application.mount("/assets", StaticFiles(directory=dashboard / "assets"), name="assets")
 

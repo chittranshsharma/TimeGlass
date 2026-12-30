@@ -22,7 +22,7 @@ from timeglass.projects import registry_path
 from timeglass.replay import replay
 from timeglass.settings import data_dir, database_url, home_dir, load_local_env
 from timeglass.storage import ArtifactStore, load_capsule
-from timeglass.worker import run_forever, run_one
+from timeglass.worker import run_forever, run_one, worker_lock
 
 load_local_env()
 
@@ -166,6 +166,26 @@ def explain_command(
     typer.echo(report.model_dump_json(indent=2))
 
 
+@app.command("up")
+def up(
+    port: Annotated[int | None, typer.Option(help="Use exactly this port. By default, the first free port from 8765.")] = None,
+    browser: Annotated[bool, typer.Option(help="Open the dashboard in your browser.")] = True,
+) -> None:
+    """Start Timeglass: database, dashboard and worker, with nothing else to install."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from timeglass.up import run
+
+    try:
+        run(port, browser)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
+    except SQLAlchemyError:
+        typer.echo("The configured database cannot be opened. Check TIMEGLASS_DATABASE_URL and its migrations.", err=True)
+        raise typer.Exit(1) from None
+
+
 @app.command("serve")
 def serve(port: int = 8765) -> None:
     import uvicorn
@@ -188,9 +208,15 @@ def index_recordings() -> None:
 
 @app.command("worker")
 def worker(once: bool = False) -> None:
-    repo = open_repository()
-    store = ArtifactStore(data_dir())
-    asyncio.run(run_one(repo, store) if once else run_forever(repo, store))
+    try:
+        with worker_lock(database_url()):
+            repo = open_repository()
+            repo.release_running()
+            store = ArtifactStore(data_dir())
+            asyncio.run(run_one(repo, store) if once else run_forever(repo, store))
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
 
 
 if __name__ == "__main__":

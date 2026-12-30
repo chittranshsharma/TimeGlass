@@ -9,6 +9,7 @@ __pycache__/
 .timeglass/
 node_modules/
 dist/
+src/timeglass/web/
 playwright-report/
 test-results/
 .tools/

@@ -16,7 +16,7 @@ try {
     }
     & $taskPython -m alembic upgrade head
     if ($LASTEXITCODE -ne 0) { throw 'Database migration failed. Check .env and PostgreSQL.' }
-    if ($Build -or -not (Test-Path -LiteralPath 'apps\web\dist\index.html')) {
+    if ($Build -or -not (Test-Path -LiteralPath 'src\timeglass\web\index.html')) {
         & pnpm build
         if ($LASTEXITCODE -ne 0) { throw 'Dashboard build failed.' }
     }

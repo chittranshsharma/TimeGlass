@@ -7,6 +7,7 @@ tests
 *.zip
 **/node_modules
 **/dist
+src/timeglass/web
 **/__pycache__
 .git
 .playwright-cli

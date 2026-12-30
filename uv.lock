@@ -1158,6 +1158,8 @@ dependencies = [
     { name = "opentelemetry-api" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
     { name = "python-dotenv" },
     { name = "rich" },
     { name = "sqlalchemy" },
@@ -1169,8 +1171,6 @@ dependencies = [
 dev = [
     { name = "hypothesis" },
     { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
     { name = "ruff" },
     { name = "testcontainers" },
 ]
@@ -1184,6 +1184,8 @@ requires-dist = [
     { name = "opentelemetry-api", specifier = ">=1.30,<2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pydantic", specifier = ">=2.10,<3" },
+    { name = "pytest", specifier = ">=8.3,<10" },
+    { name = "pytest-asyncio", specifier = ">=0.25,<2" },
     { name = "python-dotenv", specifier = ">=1.0,<2" },
     { name = "rich", specifier = ">=13.9,<15" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
@@ -1195,8 +1197,6 @@ requires-dist = [
 dev = [
     { name = "hypothesis", specifier = ">=6.120,<7" },
     { name = "mypy", specifier = ">=1.15,<2" },
-    { name = "pytest", specifier = ">=8.3,<10" },
-    { name = "pytest-asyncio", specifier = ">=0.25,<2" },
     { name = "ruff", specifier = ">=0.11,<1" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.9,<5" },
 ]

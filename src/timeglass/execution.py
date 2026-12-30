@@ -12,13 +12,18 @@ import sys
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from timeglass import __version__
 from timeglass.models import Capsule, ReplayResult, canonical, identifier
 
 Control = Callable[[], Awaitable[bool]]
 MAX_OUTPUT = 16 * 1024 * 1024
+# Ctrl+C in the terminal must stop Timeglass, not make a running check look like a failed one.
+# The parent always kills its own checks, and a check whose parent died loses its input and exits.
+DETACHED: dict[str, Any] = (
+    {"creationflags": 0x00000200} if sys.platform == "win32" else {"start_new_session": True}
+)
 
 
 class ExecutionCancelled(Exception):
@@ -220,6 +225,7 @@ async def execute(
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        **DETACHED,
     )
 
     async def bounded_read(stream: asyncio.StreamReader | None, limit: int) -> bytes:

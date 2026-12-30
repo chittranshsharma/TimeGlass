@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from timeglass.execution import Control, ExecutionCancelled, ExecutionFailed
+from timeglass.execution import DETACHED, Control, ExecutionCancelled, ExecutionFailed
 from timeglass.export import export_pytest
 from timeglass.models import Capsule, ReplayResult
 
@@ -27,7 +27,7 @@ async def verify_export(capsule: Capsule, control: Control, *, bundle: bytes | N
             output = root / f"{revision}-result.json"
             env = {key: value for key, value in os.environ.items() if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC"}}
             env.update({"PYTHONPATH": str(root), "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "TIMEGLASS_REVISION": revision, "TIMEGLASS_RESULT_FILE": str(output)})
-            process = await asyncio.create_subprocess_exec(sys.executable, "-m", "pytest", "-p", "pytest_asyncio.plugin", "-q", "--tb=no", "test_regression.py", cwd=root, env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            process = await asyncio.create_subprocess_exec(sys.executable, "-m", "pytest", "-p", "pytest_asyncio.plugin", "-q", "--tb=no", "test_regression.py", cwd=root, env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **DETACHED)
             try:
                 deadline = time.monotonic() + 30
                 while process.returncode is None:

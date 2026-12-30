@@ -48,8 +48,9 @@ def main() -> None:
         assert replay["result"]["outcome"] == "same_failure"
         shorter = enqueue("minimizations", {"execution": options.execution, "budget": 100, "fixed": False, "simplify_payloads": True})
         assert shorter["result"]["reduced_actions"] < shorter["result"]["original_actions"]
-        fixed = enqueue("replays", {"execution": options.execution, "fixed": True})
-        assert fixed["result"]["outcome"] == "passed"
+        compared = enqueue("comparisons", {"source_job": shorter["id"], "execution": options.execution})
+        assert compared["result"]["broken"]["outcome"] == "same_failure"
+        assert compared["result"]["fixed"]["outcome"] == "passed"
         checked = enqueue("export-checks", {"source_job": shorter["id"]})
         result = checked["result"]
         assert result["verified"] and result["revisions"]["faulty"]["outcome"] == "same_failure"
@@ -57,7 +58,7 @@ def main() -> None:
         bundle = request("GET", f"/api/v1/jobs/{checked['id']}/export").content
         with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
             assert "test_regression.py" in archive.namelist()
-        print(f"{options.url}: capture, {options.execution} replay, reduction, fixed check, and saved verified export passed")
+        print(f"{options.url}: capture, {options.execution} replay, reduction, both-version check, and saved verified export passed")
 
 
 if __name__ == "__main__":

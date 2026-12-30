@@ -5,7 +5,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/package.json ./apps/web/package.json
 RUN pnpm install --frozen-lockfile
 COPY apps/web ./apps/web
-RUN pnpm build
+RUN mkdir -p src/timeglass && pnpm build
 
 FROM python:3.12.14-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e AS runner
 WORKDIR /app
@@ -25,7 +25,7 @@ RUN uv pip install --python /app/.venv/bin/python pytest==9.1.1 pytest-asyncio==
 USER timeglass
 
 FROM runner AS app
-COPY --from=web /web/apps/web/dist /app/web
+COPY --from=web /web/src/timeglass/web /app/web
 ENV TIMEGLASS_WEB_DIR=/app/web
 EXPOSE 8765
 CMD ["uvicorn", "timeglass.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8765"]

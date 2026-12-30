@@ -4,10 +4,14 @@ import asyncio
 import logging
 import math
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Literal
 
+from filelock import FileLock, Timeout
+
 from timeglass.ai import PROMPT_VERSION, AIRateLimited, AISettings, AIUnavailable, Explainer
-from timeglass.database import LeaseLost, Repository
+from timeglass.database import LeaseLost, Repository, sqlite_path
 from timeglass.execution import (
     ExecutionCancelled,
     ExecutionFailed,
@@ -22,6 +26,25 @@ from timeglass.storage import ArtifactStore
 from timeglass.verification import verify_export
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def worker_lock(url: str) -> Iterator[None]:
+    """SQLite supports one worker. PostgreSQL coordinates any number itself."""
+    path = sqlite_path(url)
+    if path is None:
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = FileLock(f"{path}.worker.lock", timeout=0)
+    try:
+        lock.acquire()
+    except Timeout:
+        raise ValueError(f"Timeglass is already running with {path}") from None
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def confirmed_reduction(repo: Repository, job_id: str, capsule_id: str) -> Capsule:
