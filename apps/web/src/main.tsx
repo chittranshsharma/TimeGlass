@@ -10,6 +10,6 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, sta
 class ApplicationBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <main className="empty"><h1>This investigation could not be displayed.</h1><p>Reload the workspace to recover. Your stored capsules are not changed by this display error.</p><button className="button primary" onClick={() => window.location.reload()}>Reload workspace</button></main> : this.props.children; }
+  render() { return this.state.failed ? <main className="empty"><h1>This screen could not be displayed</h1><p>Reload to try again. Your saved recordings are not affected.</p><button className="button primary" onClick={() => window.location.reload()}>Reload</button></main> : this.props.children; }
 }
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ApplicationBoundary><QueryClientProvider client={queryClient}><App /></QueryClientProvider></ApplicationBoundary></React.StrictMode>);

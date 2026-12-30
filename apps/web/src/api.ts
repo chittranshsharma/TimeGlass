@@ -1,3 +1,4 @@
+export const fileUrl = (path: string) => `/api/v1${path}`;
 export async function api<T>(path: string, data?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, data === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   if (!response.ok) {
